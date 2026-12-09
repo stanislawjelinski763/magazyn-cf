@@ -1,0 +1,63 @@
+# 🗂️ Magazyn — Prywatna chmura oparta na Cloudflare Pages + Telegram API
+
+Lekki, bezdyskowy menedżer plików i panel komentarzy działający w oparciu o **Cloudflare Pages Functions**, bazę **Cloudflare Workers KV** oraz **Telegram Bot API** jako darmowy magazyn danych.
+
+---
+
+## ✨ Główne funkcje
+
+* **☁️ Bezdyskowa architektura:** Pliki nie zajmują miejsca na serwerze WWW — są przesyłane bezpośrednio do prywatnego kanału na Telegramie, a metadane trafiają do Cloudflare KV.
+* **🔐 Zabezpieczony upload:** Wysyłanie plików jest chronione hasłem (`UPLOAD_PASSWORD`) weryfikowanym po stronie funkcji serwerowej.
+* **🛡️ Bezpieczne proxy pobierania (`/api/file/[id]`):** Token bota Telegrama (`TELEGRAM_TOKEN`) pozostaje całkowicie ukryty w zmiennych środowiskowych Cloudflare i nigdy nie wycieka do kodu strony.
+* **⚡ Kolejka AJAX (Multi-Upload):** Możliwość zaznaczenia lub przeciągnięcia (Drag & Drop) wielu plików naraz z podglądem postępu na żywo (`Wysyłam plik X z Y...`).
+* **📁 Filtrowanie kategorii i podgląd multimediów:** Automatyczne sortowanie na *Obrazy*, *Wideo*, *Audio* oraz *Dokumenty* z wbudowanym odtwarzaczem na kafelkach.
+* **💬 Panel komentarzy:** Możliwość dodawania wpisów w czasie rzeczywistym wraz z opcjonalnym przypisaniem komentarza do konkretnego pliku.
+
+---
+
+## 🏗️ Struktura projektu
+
+```text
+├── index.html                 # Główny widok aplikacji (układ 3-kolumnowy)
+├── style.css                  # Ciemny motyw z animowanym tłem i responsywną siatką
+├── script.js                  # Obsługa kolejki AJAX, Drag & Drop, komentarzy i filtrów
+└── functions/
+    └── api/
+        ├── data.js            # GET: Pobieranie listy plików i komentarzy z KV
+        ├── upload.js          # POST: Weryfikacja hasła + wysyłka pliku do Telegram Bot API
+        ├── comment.js         # POST: Zapisywanie komentarzy w bazie KV
+        └── file/
+            └── [id].js        # GET: Proxy pobierania plików z Telegrama (ukrywa token)
+```
+
+---
+
+## 🚀 Jak wdrożyć na Cloudflare Pages?
+
+### 1. Przygotowanie bota Telegrama
+1. Utwórz nowego bota u **[@BotFather](https://t.me)** i skopiuj `TELEGRAM_TOKEN`.
+2. Utwórz prywatny kanał lub grupę na Telegramie, dodaj bota jako **administratora** (z uprawnieniem do wysyłania wiadomości) i pobierz `TELEGRAM_CHAT_ID` (np. `-100xxxxxxxxxx`).
+
+### 2. Konfiguracja bazy Cloudflare KV
+1. W panelu **Cloudflare Dashboard** przejdź do **Storage & Databases → Workers KV**.
+2. Utwórz nową przestrzeń nazw (Namespace) o nazwie `MAGAZYN_KV`.
+
+### 3. Wdrożenie z GitHuba
+1. Wgraj pliki repozytorium na swoje konto GitHub (zalecane repozytorium **Private**).
+2. Wejdź w **Compute (Workers & Pages) → Create → Pages → Connect to Git** i wybierz to repozytorium.
+3. Ustawienia budowania:
+   * **Build command:** *(pozostaw puste)*
+   * **Build output directory:** `/`
+4. Po pierwszym wdrożeniu przejdź do **Settings** projektu:
+   * **Bindings → Add → KV namespace:** ustaw nazwę zmiennej na `MAGAZYN_KV` i wybierz swoją bazę.
+   * **Variables and Secrets → Add (Secret):** dodaj trzy zmienne:
+     * `TELEGRAM_TOKEN` — klucz API bota
+     * `TELEGRAM_CHAT_ID` — ID kanału/grupy
+     * `UPLOAD_PASSWORD` — hasło wymagane do wgrywania plików
+5. W zakładce **Deployments** kliknij **Retry deployment**, aby zastosować zmienne środowiskowe.
+
+---
+
+## ⚠️ Uwagi techniczne
+* Standardowe **Telegram Bot API** obsługuje pobieranie plików o maksymalnym rozmiarze **20 MB** na pojedynczy plik.
+* Zalecane jest utrzymywanie repozytorium jako **prywatnego** ze względu na indywidualną strukturę aplikacji.
