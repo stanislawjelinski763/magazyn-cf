@@ -5,6 +5,7 @@ const loadingText = document.getElementById('loadingText');
 const alertContainer = document.getElementById('alertContainer');
 const passwordInput = document.getElementById('uploadPassword');
 
+const CHUNK_SIZE = 19 * 1024 * 1024; // 19 MB (bezpieczny zapas poniżej limitu 20 MB Telegrama)
 let currentCategory = 'all';
 
 if (sessionStorage.getItem('upload_pass')) {
@@ -61,16 +62,27 @@ function renderFiles(files) {
     grid.innerHTML = reversed.map(file => {
         const ext = file.name.split('.').pop().toLowerCase();
         const category = getFileCategory(file.name);
+        const partsCount = file.parts ? file.parts.length : 1;
+        const isChunked = partsCount > 1;
         const proxyUrl = `/api/file/${encodeURIComponent(file.id)}`;
 
-        let previewHtml = '<span style="font-size: 35px;">📄</span>';
-        if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
-            previewHtml = `<a href="${proxyUrl}" target="_blank"><img src="${proxyUrl}" class="preview-thumb" alt="Miniatura" loading="lazy"></a>`;
-        } else if (['mp4', 'webm', 'ogg'].includes(ext)) {
-            previewHtml = `<video src="${proxyUrl}" controls class="preview-thumb"></video>`;
-        } else if (['mp3', 'wav'].includes(ext)) {
-            previewHtml = `<audio src="${proxyUrl}" controls style="width: 90%; height: 30px;"></audio>`;
+        let previewHtml = `<span style="font-size: 35px;">${isChunked ? '📦' : '📄'}</span>`;
+        
+        if (!isChunked) {
+            if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+                previewHtml = `<a href="${proxyUrl}" target="_blank"><img src="${proxyUrl}" class="preview-thumb" alt="Miniatura" loading="lazy"></a>`;
+            } else if (['mp4', 'webm', 'ogg'].includes(ext)) {
+                previewHtml = `<video src="${proxyUrl}" controls class="preview-thumb"></video>`;
+            } else if (['mp3', 'wav'].includes(ext)) {
+                previewHtml = `<audio src="${proxyUrl}" controls style="width: 90%; height: 30px;"></audio>`;
+            }
+        } else {
+            previewHtml = `<div style="text-align:center; color:#aaa; font-size:11px;"><span style="font-size:28px; display:block;">📦</span>Archiwum (${partsCount} części)</div>`;
         }
+
+        const downloadButton = isChunked
+            ? `<button onclick="downloadMergedFile('${escapeHtml(file.id)}', '${escapeHtml(file.name)}', ${partsCount})" class="btn-download" style="width:100%; border:none; cursor:pointer;">⬇️ Pobierz i scal (${partsCount} cz.)</button>`
+            : `<a href="${proxyUrl}" download="${escapeHtml(file.name)}" class="btn-download">⬇️ Pobierz</a>`;
 
         return `
             <div class="file-card" data-category="${category}">
@@ -79,7 +91,7 @@ function renderFiles(files) {
                     <div class="file-size">Rozmiar: ${formatBytes(file.size)}<br>Dodano: ${escapeHtml(file.date)}</div>
                     <div class="thumb-container">${previewHtml}</div>
                 </div>
-                <a href="${proxyUrl}" download="${escapeHtml(file.name)}" class="btn-download">⬇️ Pobierz</a>
+                ${downloadButton}
             </div>
         `;
     }).join('');
@@ -87,6 +99,39 @@ function renderFiles(files) {
     applyCurrentFilter();
 }
 
+async function downloadMergedFile(fileId, fileName, totalParts) {
+    loading.style.display = 'flex';
+    const blobs = [];
+
+    try {
+        for (let p = 0; p < totalParts; p++) {
+            loadingText.innerText = `Pobieram i scalam: ${fileName} (część ${p + 1} z ${totalParts})...`;
+            const res = await fetch(`/api/file/${encodeURIComponent(fileId)}?part=${p}`);
+            if (!res.ok) {
+                throw new Error(`Błąd pobierania części ${p + 1}`);
+            }
+            const chunkBlob = await res.blob();
+            blobs.push(chunkBlob);
+        }
+
+        loadingText.innerText = `Zapisywanie scalonego pliku ${fileName}...`;
+        const fullBlob = new Blob(blobs);
+        const downloadUrl = URL.createObjectURL(fullBlob);
+
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 10000);
+    } catch (err) {
+        showAlert(`⚠️ Nie udało się pobrać pliku: ${err.message}`, true);
+    } finally {
+        loading.style.display = 'none';
+    }
+}
 function renderComments(comments, files) {
     const select = document.getElementById('file_ref');
     select.innerHTML = '<option value="">-- Brak odnośnika --</option>' + 
@@ -133,37 +178,56 @@ async function uploadFilesQueue(fileList) {
         return;
     }
 
-    const total = fileList.length;
-    if (total === 0) return;
+    const totalFiles = fileList.length;
+    if (totalFiles === 0) return;
 
     loading.style.display = 'flex';
     let successCount = 0;
     let lastError = '';
 
-    for (let i = 0; i < total; i++) {
+    for (let i = 0; i < totalFiles; i++) {
         const currentFile = fileList[i];
-        loadingText.innerText = `Wysyłam plik ${i + 1} z ${total}: ${currentFile.name}...`;
+        const totalChunks = Math.max(1, Math.ceil(currentFile.size / CHUNK_SIZE));
+        const fileUuid = crypto.randomUUID();
+        let fileFailed = false;
 
-        if (currentFile.size > 20 * 1024 * 1024) {
-            lastError = `Plik ${currentFile.name} przekracza limit 20 MB Telegram Bot API.`;
-            continue;
+        for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+            const start = chunkIndex * CHUNK_SIZE;
+            const end = Math.min(start + CHUNK_SIZE, currentFile.size);
+            const chunkBlob = currentFile.slice(start, end);
+            const partName = totalChunks > 1 ? `${currentFile.name}.part${chunkIndex + 1}` : currentFile.name;
+
+            loadingText.innerText = totalChunks > 1
+                ? `Plik ${i + 1}/${totalFiles}: ${currentFile.name} (wysyłam część ${chunkIndex + 1} z ${totalChunks})...`
+                : `Wysyłam plik ${i + 1} z ${totalFiles}: ${currentFile.name}...`;
+
+            const formData = new FormData();
+            formData.append('file', chunkBlob, partName);
+            formData.append('password', password);
+            formData.append('file_uuid', fileUuid);
+            formData.append('original_name', currentFile.name);
+            formData.append('original_size', currentFile.size.toString());
+            formData.append('chunk_index', chunkIndex.toString());
+            formData.append('total_chunks', totalChunks.toString());
+
+            try {
+                const response = await fetch('/api/upload', { method: 'POST', body: formData });
+                const data = await response.json();
+
+                if (!response.ok || data.status !== 'success') {
+                    lastError = data.error || 'Błąd autoryzacji lub wysyłki';
+                    fileFailed = true;
+                    break;
+                }
+            } catch (err) {
+                lastError = 'Błąd sieci podczas wysyłania pliku.';
+                fileFailed = true;
+                break;
+            }
         }
 
-        const formData = new FormData();
-        formData.append('file', currentFile);
-        formData.append('password', password);
-
-        try {
-            const response = await fetch('/api/upload', { method: 'POST', body: formData });
-            const data = await response.json();
-
-            if (response.ok && data.status === 'success') {
-                successCount++;
-            } else {
-                lastError = data.error || 'Błąd autoryzacji lub wysyłki';
-            }
-        } catch (err) {
-            lastError = 'Błąd sieci podczas wysyłania pliku.';
+        if (!fileFailed) {
+            successCount++;
         }
     }
 
