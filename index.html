@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magazyn wypocin</title>
+    <link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <p id="loadingText">Wysyłam plik... Proszę czekać.</p>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>Magazyn</h1>
+            <p>Chmura oparta na Cloudflare Pages + Telegram API</p>
+        </header>
+
+        <div id="alertContainer"></div>
+
+        <div class="layout-wrapper">
+            <!-- 1. KOLUMNA LEWA: PANEL KOMENTARZY -->
+            <div class="column-left">
+                <h2>💬 Panel Komentarzy</h2>
+                
+                <form id="commentForm" class="main-comment-form">
+                    <input type="text" id="authorName" placeholder="Twoje imię..." maxlength="30">
+                    <textarea id="commentText" placeholder="Treść komentarza..." required></textarea>
+                    
+                    <label for="file_ref">Odnośnik do pliku (opcjonalnie):</label>
+                    <select id="file_ref">
+                        <option value="">-- Brak odnośnika --</option>
+                    </select>
+                    
+                    <button type="submit">Wyślij komentarz</button>
+                </form>
+
+                <div class="global-comments-list" id="commentsList">
+                    <p style="color: #666; font-style: italic; padding: 10px;">Ładowanie komentarzy...</p>
+                </div>
+            </div>
+
+            <!-- 2. KOLUMNA ŚRODKOWA: CHMURA I KAFELKI Z PLIKAMI -->
+            <div class="column-center">
+                <div class="auth-bar">
+                    <input type="password" id="uploadPassword" placeholder="🔑 Hasło dostępu do wysyłania plików..." autocomplete="current-password">
+                </div>
+
+                <form id="uploadForm">
+                    <div class="upload-zone" id="dropZone">
+                        <span class="upload-icon">☁️</span>
+                        <h3>Wybierz pliki lub przeciągnij je tutaj</h3>
+                        <p style="font-size: 12px; color: #888; margin-top: 5px;">Maksymalny rozmiar pojedynczego pliku: 20 MB</p>
+                        <input type="file" id="fileInput" multiple required>
+                    </div>
+                </form>
+
+                <div class="section-title">Twoje pliki (<span id="file-count">0</span>)</div>
+
+                <div class="files-grid" id="filesGrid">
+                    <div class="empty-state">Ładowanie plików z chmury...</div>
+                </div>
+            </div>
+
+            <!-- 3. KOLUMNA PRAWA: FOLDERY KATEGORII -->
+            <div class="column-right">
+                <h2>📁 Foldery</h2>
+                <div class="folder-list">
+                    <button class="folder-btn active" onclick="filterFolder('all', this)">📂 Wszystkie pliki</button>
+                    <button class="folder-btn" onclick="filterFolder('images', this)">🖼️ Obrazy</button>
+                    <button class="folder-btn" onclick="filterFolder('videos', this)">🎬 Wideo</button>
+                    <button class="folder-btn" onclick="filterFolder('audio', this)">🎵 Audio</button>
+                    <button class="folder-btn" onclick="filterFolder('docs', this)">📄 Dokumenty i inne</button>
+                </div>
+
+                <div class="storage-box">
+                    <h3>☁️ Status chmury</h3>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" style="width: 100%;"></div>
+                    </div>
+                    <p class="storage-text">Tryb bezdyskowy (Cloudflare + Telegram)</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js?v=4"></script>
+</body>
+</html>
