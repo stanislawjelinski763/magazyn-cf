@@ -5,6 +5,11 @@ export async function onRequestPost(context) {
         const formData = await request.formData();
         const password = formData.get('password');
         const file = formData.get('file');
+        const fileUuid = formData.get('file_uuid') || crypto.randomUUID();
+        const originalName = formData.get('original_name') || (file ? file.name : 'plik');
+        const originalSize = parseInt(formData.get('original_size') || (file ? file.size : 0), 10);
+        const chunkIndex = parseInt(formData.get('chunk_index') || '0', 10);
+        const totalChunks = parseInt(formData.get('total_chunks') || '1', 10);
 
         if (!password || password !== env.UPLOAD_PASSWORD) {
             return new Response(JSON.stringify({ status: 'error', error: 'Nieprawidłowe hasło dostępu!' }), {
@@ -58,23 +63,36 @@ export async function onRequestPost(context) {
         const filesRaw = await env.MAGAZYN_KV.get('files_db');
         const files = filesRaw ? JSON.parse(filesRaw) : [];
 
-        const now = new Date().toLocaleString('pl-PL', {
-            timeZone: 'Europe/Warsaw',
-            day: '2-digit', month: '2-digit', year: 'numeric',
-            hour: '2-digit', minute: '2-digit'
-        }).replace(',', '');
+        let existingRecord = files.find(f => f.id === fileUuid);
 
-        files.push({
-            id: crypto.randomUUID(),
-            tg_file_id: fileId,
-            name: file.name,
-            size: file.size,
-            date: now
-        });
+        if (existingRecord) {
+            if (!Array.isArray(existingRecord.parts)) {
+                existingRecord.parts = existingRecord.tg_file_id ? [existingRecord.tg_file_id] : [];
+            }
+            existingRecord.parts[chunkIndex] = fileId;
+        } else {
+            const now = new Date().toLocaleString('pl-PL', {
+                timeZone: 'Europe/Warsaw',
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            }).replace(',', '');
+
+            const partsArray = new Array(totalChunks).fill(null);
+            partsArray[chunkIndex] = fileId;
+
+            files.push({
+                id: fileUuid,
+                tg_file_id: fileId,
+                parts: partsArray,
+                name: originalName,
+                size: originalSize,
+                date: now
+            });
+        }
 
         await env.MAGAZYN_KV.put('files_db', JSON.stringify(files));
 
-        return new Response(JSON.stringify({ status: 'success' }), {
+        return new Response(JSON.stringify({ status: 'success', chunk: chunkIndex }), {
             headers: { 'Content-Type': 'application/json' }
         });
 
