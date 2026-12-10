@@ -66,11 +66,15 @@ export async function onRequestPost(context) {
 
         let existingRecord = files.find(f => f.id === fileUuid);
 
-        if (existingRecord) {
+                if (existingRecord) {
             if (!Array.isArray(existingRecord.parts)) {
                 existingRecord.parts = existingRecord.tg_file_id ? [existingRecord.tg_file_id] : [];
             }
+            if (!Array.isArray(existingRecord.tg_message_ids)) {
+                existingRecord.tg_message_ids = [];
+            }
             existingRecord.parts[chunkIndex] = fileId;
+            existingRecord.tg_message_ids[chunkIndex] = messageId;
         } else {
             const now = new Date().toLocaleString('pl-PL', {
                 timeZone: 'Europe/Warsaw',
@@ -80,19 +84,21 @@ export async function onRequestPost(context) {
 
             const partsArray = new Array(totalChunks).fill(null);
             partsArray[chunkIndex] = fileId;
-                
 
+            const msgIdsArray = new Array(totalChunks).fill(null);
+            msgIdsArray[chunkIndex] = messageId;
 
             files.push({
                 id: fileUuid,
                 tg_file_id: fileId,
                 parts: partsArray,
+                tg_message_ids: msgIdsArray,
                 name: originalName,
                 size: originalSize,
                 date: now
-                
             });
         }
+
 
         await env.MAGAZYN_KV.put('files_db', JSON.stringify(files));
 
