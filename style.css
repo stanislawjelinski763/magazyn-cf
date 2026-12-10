@@ -111,20 +111,6 @@ header p {
     flex: 1;
 }
 
-.auth-bar {
-    margin-bottom: 15px;
-}
-
-.auth-bar input {
-    width: 100%;
-    background-color: #111111;
-    border: 1px solid #ff0000;
-    color: #ffffff;
-    padding: 10px 12px;
-    box-sizing: border-box;
-    font-size: 14px;
-}
-
 .upload-zone {
     background-color: #111111;
     border: 2px dashed #ff0000;
@@ -326,6 +312,7 @@ header p {
     color: #cccccc;
     margin: 0;
 }
+
 /* ================= EKRAN POWITALNY I LOGOWANIE ================= */
 .welcome-overlay {
     position: fixed;
