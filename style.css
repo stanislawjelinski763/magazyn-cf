@@ -480,3 +480,25 @@ header p {
     font-weight: bold;
     color: #ffffff;
 }
+.card-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.card-actions .btn-download {
+    flex: 1;
+}
+
+.btn-delete {
+    background-color: #220000;
+    color: #ff4444;
+    border: 1px solid #ff0000;
+    padding: 0 10px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.btn-delete:hover {
+    background-color: #ff0000;
+    color: #ffffff;
+}
