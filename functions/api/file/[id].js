@@ -1,3 +1,21 @@
+function getMimeType(filename) {
+    const ext = filename.split('.').pop().toLowerCase();
+    const types = {
+        'mp4': 'video/mp4',
+        'webm': 'video/webm',
+        'ogg': 'video/ogg',
+        'mov': 'video/quicktime',
+        'mp3': 'audio/mpeg',
+        'wav': 'audio/wav',
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg',
+        'png': 'image/png',
+        'gif': 'image/gif',
+        'webp': 'image/webp'
+    };
+    return types[ext] || 'application/octet-stream';
+}
+
 export async function onRequestGet(context) {
     const { request, params, env } = context;
     const fileUuid = params.id;
@@ -12,7 +30,6 @@ export async function onRequestGet(context) {
         return new Response('Nie znaleziono pliku', { status: 404 });
     }
 
-    // Pobieramy właściwy tg_file_id dla danej części (lub główny dla starych plików)
     let targetTgFileId = fileRecord.tg_file_id;
     if (Array.isArray(fileRecord.parts) && fileRecord.parts[partIndex]) {
         targetTgFileId = fileRecord.parts[partIndex];
@@ -33,9 +50,18 @@ export async function onRequestGet(context) {
     }
 
     const tgFileUrl = fileBase + '/' + infoData.result.file_path;
-    const fileResponse = await fetch(tgFileUrl);
+
+    const fetchHeaders = new Headers();
+    const rangeHeader = request.headers.get('Range');
+    if (rangeHeader) {
+        fetchHeaders.set('Range', rangeHeader);
+    }
+
+    const fileResponse = await fetch(tgFileUrl, { headers: fetchHeaders });
 
     const headers = new Headers(fileResponse.headers);
+    headers.set('Content-Type', getMimeType(fileRecord.name));
+    headers.set('Accept-Ranges', 'bytes');
     headers.set('Content-Disposition', `inline; filename="${encodeURIComponent(fileRecord.name)}"`);
 
     return new Response(fileResponse.body, {
