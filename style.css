@@ -161,6 +161,7 @@ header p {
     justify-content: space-between;
     height: 280px;
     overflow: hidden;
+    position: relative;
 }
 
 .file-body { display: flex; flex-direction: column; overflow: hidden; }
@@ -283,6 +284,62 @@ header p {
     border: 1px solid #333333;
     padding: 12px;
     box-sizing: border-box;
+}
+
+.risk-zone {
+    margin-top: 25px;
+    padding: 12px;
+    background-color: #1a0000;
+    border: 1px solid #ff0000;
+    box-sizing: border-box;
+}
+
+.risk-zone h2 {
+    color: #ff4444;
+}
+
+.risk-zone p,
+.risk-zone label {
+    display: block;
+    color: #cccccc;
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 0 0 10px;
+}
+
+.risk-zone input {
+    width: 100%;
+    padding: 9px;
+    margin-bottom: 10px;
+    box-sizing: border-box;
+    background-color: #000000;
+    border: 1px solid #555555;
+    color: #ffffff;
+}
+
+.risk-zone button {
+    width: 100%;
+    padding: 10px;
+    background-color: #990000;
+    border: 1px solid #ff4444;
+    color: #ffffff;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.risk-zone button:hover:not(:disabled) {
+    background-color: #cc0000;
+}
+
+.risk-zone button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+.risk-zone-message {
+    color: #ffaaaa;
+    font-size: 12px;
+    margin-top: 8px;
 }
 
 .storage-box h3 {
@@ -490,12 +547,31 @@ header p {
 }
 
 .btn-delete {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
     background-color: #220000;
     color: #ff4444;
     border: 1px solid #ff0000;
-    padding: 0 10px;
+    border-radius: 4px;
+    padding: 0;
     cursor: pointer;
-    font-size: 14px;
+    font-size: 16px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.file-card:hover .btn-delete,
+.file-card:focus-within .btn-delete {
+    display: flex;
+    opacity: 1;
+    pointer-events: auto;
 }
 
 .btn-delete:hover {

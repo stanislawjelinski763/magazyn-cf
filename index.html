@@ -105,6 +105,17 @@
                     <button class="folder-btn" onclick="filterFolder('docs', this)">📄 Dokumenty i inne</button>
                 </div>
 
+                <section class="risk-zone" id="riskZone" style="display: none;">
+                    <h2>⚠️ Strefa ryzyka</h2>
+                    <p>Trwale usuwa wszystkie pliki z magazynu i ich wiadomości z Telegrama. Tej operacji nie można cofnąć.</p>
+                    <form id="deleteAllForm">
+                        <label for="deleteAllPassword">Potwierdź hasłem administratora:</label>
+                        <input type="password" id="deleteAllPassword" autocomplete="current-password" required>
+                        <button type="submit" id="deleteAllButton">🗑️ Usuń wszystkie pliki</button>
+                    </form>
+                    <div class="risk-zone-message" id="deleteAllMessage" role="status" aria-live="polite"></div>
+                </section>
+
                 <div class="storage-box">
                     <h3>☁️ Status chmury</h3>
                     <div class="progress-bar-bg">

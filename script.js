@@ -3,10 +3,15 @@ const mainApp = document.getElementById('mainApp');
 const uploadSection = document.getElementById('uploadSection');
 const modeBadge = document.getElementById('modeBadge');
 const switchModeBtn = document.getElementById('switchModeBtn');
+const riskZone = document.getElementById('riskZone');
 const loginForm = document.getElementById('loginForm');
 const loginPasswordInput = document.getElementById('loginPasswordInput');
 const loginErrorMsg = document.getElementById('loginErrorMsg');
 const guestBtn = document.getElementById('guestBtn');
+const deleteAllForm = document.getElementById('deleteAllForm');
+const deleteAllPassword = document.getElementById('deleteAllPassword');
+const deleteAllButton = document.getElementById('deleteAllButton');
+const deleteAllMessage = document.getElementById('deleteAllMessage');
 
 const dropZone = document.getElementById('dropZone');
 const fileInput = document.getElementById('fileInput');
@@ -27,10 +32,12 @@ function enterApp(mode) {
 
     if (mode === 'admin') {
         uploadSection.style.display = 'block';
+        riskZone.style.display = 'block';
         modeBadge.innerText = '🔓 Tryb: Administrator';
         switchModeBtn.innerText = '🚪 Wyloguj się';
     } else {
         uploadSection.style.display = 'none';
+        riskZone.style.display = 'none';
         modeBadge.innerText = '👁️ Tryb: Gość';
         switchModeBtn.innerText = '🔑 Zaloguj się';
     }
@@ -87,10 +94,54 @@ loginForm.addEventListener('submit', async (e) => {
 switchModeBtn.addEventListener('click', () => {
     sessionStorage.removeItem('upload_pass');
     sessionStorage.removeItem('magazyn_mode');
+    deleteAllPassword.value = '';
+    deleteAllMessage.innerText = '';
     loginPasswordInput.value = '';
     loginErrorMsg.innerText = '';
     mainApp.style.display = 'none';
     welcomeScreen.style.display = 'flex';
+});
+
+deleteAllForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    deleteAllMessage.innerText = '';
+
+    if (sessionStorage.getItem('magazyn_mode') !== 'admin') {
+        deleteAllMessage.innerText = 'Brak uprawnień administratora.';
+        return;
+    }
+
+    const password = deleteAllPassword.value.trim();
+    if (!password) return;
+
+    if (!confirm('Czy na pewno chcesz trwale usunąć WSZYSTKIE pliki? Tej operacji nie można cofnąć.')) {
+        return;
+    }
+
+    deleteAllButton.disabled = true;
+    deleteAllButton.innerText = 'Usuwanie...';
+    try {
+        const res = await fetch('/api/delete-all', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password })
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.status !== 'success') {
+            deleteAllMessage.innerText = data.error || 'Nie udało się usunąć plików.';
+            return;
+        }
+
+        deleteAllPassword.value = '';
+        deleteAllMessage.innerText = `Usunięto ${data.deletedCount} plików.`;
+        await loadData();
+    } catch (err) {
+        deleteAllMessage.innerText = 'Błąd połączenia podczas usuwania plików.';
+    } finally {
+        deleteAllButton.disabled = false;
+        deleteAllButton.innerText = '🗑️ Usuń wszystkie pliki';
+    }
 });
 
 function showAlert(message, isError = false) {
@@ -175,8 +226,8 @@ function renderFiles(files) {
                 </div>
                 <div class="card-actions">
                     ${downloadButton}
-                    ${deleteButton}
                 </div>
+                ${deleteButton}
             </div>
         `;
     }).join('');
