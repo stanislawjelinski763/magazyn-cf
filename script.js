@@ -15,6 +15,11 @@ const deleteAllMessage = document.getElementById('deleteAllMessage');
 
 const dropZone = document.getElementById('dropZone');
 const fileInput = document.getElementById('fileInput');
+const chooseFilesButton = document.getElementById('chooseFilesButton');
+const dropZoneTitle = document.getElementById('dropZoneTitle');
+const currentFolderPathLabel = document.getElementById('currentFolderPath');
+const userFoldersList = document.getElementById('userFoldersList');
+const createFolderButton = document.getElementById('createFolderButton');
 const loading = document.getElementById('loadingOverlay');
 const loadingText = document.getElementById('loadingText');
 const uploadProgressWrapper = document.getElementById('uploadProgressWrapper');
@@ -24,6 +29,9 @@ const alertContainer = document.getElementById('alertContainer');
 
 const CHUNK_SIZE = 19 * 1024 * 1024;
 let currentCategory = 'all';
+let currentFolderPath = '';
+let storedFiles = [];
+let availableFolders = [];
 
 // Zarządzanie trybem (admin / gość)
 function enterApp(mode) {
@@ -33,11 +41,13 @@ function enterApp(mode) {
     if (mode === 'admin') {
         uploadSection.style.display = 'block';
         riskZone.style.display = 'block';
+        createFolderButton.style.display = 'block';
         modeBadge.innerText = '🔓 Tryb: Administrator';
         switchModeBtn.innerText = '🚪 Wyloguj się';
     } else {
         uploadSection.style.display = 'none';
         riskZone.style.display = 'none';
+        createFolderButton.style.display = 'none';
         modeBadge.innerText = '👁️ Tryb: Gość';
         switchModeBtn.innerText = '🔑 Zaloguj się';
     }
@@ -144,6 +154,53 @@ deleteAllForm.addEventListener('submit', async (e) => {
     }
 });
 
+createFolderButton.addEventListener('click', async () => {
+    const name = prompt('Podaj nazwę nowego folderu:');
+    if (name === null) return;
+
+    const password = sessionStorage.getItem('upload_pass') || '';
+    if (!password) {
+        showAlert('⚠️ Zaloguj się ponownie jako administrator.', true);
+        return;
+    }
+
+    createFolderButton.disabled = true;
+    try {
+        const res = await fetch('/api/folders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, parentPath: currentFolderPath, password })
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.status !== 'success') {
+            showAlert(`⚠️ Nie udało się utworzyć folderu: ${data.error || 'błąd serwera'}`, true);
+            return;
+        }
+
+        currentFolderPath = data.path;
+        currentCategory = 'all';
+        document.querySelectorAll('.category-filter-btn').forEach(button => button.classList.remove('active'));
+        document.querySelector('.category-filter-btn[data-category="all"]')?.classList.add('active');
+        await loadData();
+    } catch (err) {
+        showAlert('⚠️ Błąd połączenia podczas tworzenia folderu.', true);
+    } finally {
+        createFolderButton.disabled = false;
+    }
+});
+
+userFoldersList.addEventListener('click', (event) => {
+    const button = event.target.closest('.user-folder-btn');
+    if (!button) return;
+
+    currentFolderPath = decodeURIComponent(button.dataset.folderPath || '');
+    renderFolderList();
+    applyCurrentFilter();
+});
+
+chooseFilesButton.addEventListener('click', () => fileInput.click());
+
 function showAlert(message, isError = false) {
     alertContainer.innerHTML = `<div class="alert ${isError ? 'alert-local' : 'alert-telegram'}">${message}</div>`;
 }
@@ -155,10 +212,11 @@ function formatBytes(bytes) {
 }
 
 function getFileCategory(filename) {
-    const ext = filename.split('.').pop().toLowerCase();
+    const ext = (filename.split('.').pop() || '').toLowerCase();
     if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return 'images';
     if (['mp4', 'webm', 'ogg', 'mov', 'avi'].includes(ext)) return 'videos';
     if (['mp3', 'wav', 'flac'].includes(ext)) return 'audio';
+    if (ext === 'torrent') return 'torrents';
     return 'docs';
 }
 
@@ -172,18 +230,46 @@ async function loadData() {
     try {
         const res = await fetch('/api/data');
         const data = await res.json();
-        renderFiles(data.files || []);
-        renderComments(data.comments || [], data.files || []);
+        storedFiles = Array.isArray(data.files) ? data.files : [];
+        availableFolders = Array.isArray(data.folders) ? data.folders : [];
+        renderFolderList();
+        renderFiles(storedFiles);
+        renderComments(data.comments || [], storedFiles);
     } catch (err) {
         document.getElementById('filesGrid').innerHTML = '<div class="empty-state">Błąd połączenia z bazą danych KV.</div>';
     }
+}
+
+function updateFolderContext() {
+    const folderName = currentFolderPath.split('/').pop() || 'folder główny';
+    currentFolderPathLabel.innerText = currentFolderPath
+        ? `Lokalizacja: ${currentFolderPath}`
+        : 'Lokalizacja: folder główny';
+    dropZoneTitle.innerText = currentFolderPath
+        ? `Upuść lub przeciągnij pliki do folderu „${folderName}”`
+        : 'Upuść lub przeciągnij pliki tutaj';
+}
+
+function renderFolderList() {
+    const folders = [...new Set(availableFolders)].sort((a, b) => a.localeCompare(b, 'pl'));
+    const folderButtons = [
+        `<button type="button" class="user-folder-btn${currentFolderPath ? '' : ' active'}" data-folder-path="">📂 Folder główny</button>`,
+        ...folders.map(path => {
+            const depth = path.split('/').length - 1;
+            const name = path.split('/').pop();
+            const activeClass = path === currentFolderPath ? ' active' : '';
+            return `<button type="button" class="user-folder-btn${activeClass}" data-folder-path="${encodeURIComponent(path)}" style="padding-left: ${12 + depth * 14}px;">📁 ${escapeHtml(name)}</button>`;
+        })
+    ];
+    userFoldersList.innerHTML = folderButtons.join('');
+    updateFolderContext();
 }
 
 function renderFiles(files) {
     const grid = document.getElementById('filesGrid');
     if (files.length === 0) {
         grid.innerHTML = '<div class="empty-state">Brak plików w chmurze.</div>';
-        document.getElementById('file-count').innerText = '0';
+        applyCurrentFilter();
         return;
     }
 
@@ -191,6 +277,8 @@ function renderFiles(files) {
     grid.innerHTML = reversed.map(file => {
         const ext = file.name.split('.').pop().toLowerCase();
         const category = getFileCategory(file.name);
+        const fileFolderPath = file.folder_path || '';
+        const fileLocation = fileFolderPath ? `${fileFolderPath}/${file.name}` : `Folder główny/${file.name}`;
         const partsCount = file.parts ? file.parts.length : 1;
         const isChunked = partsCount > 1;
         const proxyUrl = `/api/file/${encodeURIComponent(file.id)}`;
@@ -208,6 +296,9 @@ function renderFiles(files) {
         } else {
             previewHtml = `<div style="text-align:center; color:#aaa; font-size:11px;"><span style="font-size:28px; display:block;">📦</span>Archiwum (${partsCount} części)</div>`;
         }
+        if (category === 'torrents') {
+            previewHtml = '<div class="torrent-preview">🧲<br>Plik torrent</div>';
+        }
 
         const downloadButton = isChunked
             ? `<button onclick="downloadMergedFile('${escapeHtml(file.id)}', '${escapeHtml(file.name)}', ${partsCount})" class="btn-download" style="width:100%; border:none; cursor:pointer;">⬇️ Pobierz i scal (${partsCount} cz.)</button>`
@@ -218,9 +309,10 @@ function renderFiles(files) {
             : '';
 
         return `
-             <div class="file-card" data-category="${category}">
+             <div class="file-card" data-category="${category}" data-folder-path="${encodeURIComponent(fileFolderPath)}">
                 <div class="file-body">
                     <div class="file-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
+                    <div class="file-location" title="${escapeHtml(fileLocation)}">${escapeHtml(fileLocation)}</div>
                     <div class="file-size">Rozmiar: ${formatBytes(file.size)}<br>Dodano: ${escapeHtml(file.date)}</div>
                     <div class="thumb-container">${previewHtml}</div>
                 </div>
@@ -342,6 +434,7 @@ async function uploadFilesQueue(fileList) {
 
     const totalFiles = fileList.length;
     if (totalFiles === 0) return;
+    const folderPath = currentFolderPath;
 
     loading.style.display = 'flex';
     uploadProgressWrapper.style.display = 'block';
@@ -375,6 +468,7 @@ async function uploadFilesQueue(fileList) {
             formData.append('original_size', currentFile.size.toString());
             formData.append('chunk_index', chunkIndex.toString());
             formData.append('total_chunks', totalChunks.toString());
+            formData.append('folder_path', folderPath);
 
             try {
                 const { ok, data } = await uploadChunkWithProgress(formData, (loaded, total) => {
@@ -415,7 +509,7 @@ async function uploadFilesQueue(fileList) {
 }
 
 fileInput.addEventListener('change', () => {
-    if (fileInput.files.length > 0) uploadFilesQueue(fileInput.files);
+    if (fileInput.files.length > 0) uploadFilesQueue(Array.from(fileInput.files));
 });
 
 ['dragenter', 'dragover'].forEach(ev => {
@@ -425,27 +519,45 @@ fileInput.addEventListener('change', () => {
     dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); }, false);
 });
 dropZone.addEventListener('drop', (e) => {
-    if (e.dataTransfer.files.length > 0) uploadFilesQueue(e.dataTransfer.files);
+    if (e.dataTransfer.files.length > 0) uploadFilesQueue(Array.from(e.dataTransfer.files));
 });
 
 function filterFolder(category, clickedBtn) {
     currentCategory = category;
-    document.querySelectorAll('.folder-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.category-filter-btn').forEach(btn => btn.classList.remove('active'));
     if (clickedBtn) clickedBtn.classList.add('active');
     applyCurrentFilter();
 }
 
 function applyCurrentFilter() {
+    const grid = document.getElementById('filesGrid');
     const cards = document.querySelectorAll('.file-card');
+    const currentEncodedPath = encodeURIComponent(currentFolderPath);
     let visibleCount = 0;
     cards.forEach(card => {
-        if (currentCategory === 'all' || card.getAttribute('data-category') === currentCategory) {
+        const inFolder = card.dataset.folderPath === currentEncodedPath;
+        const inCategory = currentCategory === 'all' || card.dataset.category === currentCategory;
+        if (inFolder && inCategory) {
             card.style.display = 'flex';
             visibleCount++;
         } else {
             card.style.display = 'none';
         }
     });
+
+    let emptyState = grid.querySelector('.empty-state');
+    if (visibleCount === 0) {
+        if (!emptyState) {
+            emptyState = document.createElement('div');
+            emptyState.className = 'empty-state';
+            grid.appendChild(emptyState);
+        }
+        emptyState.innerText = currentCategory === 'all'
+            ? 'W tym folderze nie ma jeszcze plików.'
+            : 'Brak plików w tym folderze dla wybranego filtra.';
+    } else {
+        emptyState?.remove();
+    }
     document.getElementById('file-count').innerText = visibleCount;
 }
 async function deleteFile(fileId, fileName) {

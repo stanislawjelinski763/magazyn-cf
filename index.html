@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Magazyn wypocin</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -80,13 +80,15 @@
                     <form id="uploadForm">
                         <div class="upload-zone" id="dropZone">
                             <span class="upload-icon">☁️</span>
-                            <h3>Wybierz pliki lub przeciągnij je tutaj</h3>
+                            <h3 id="dropZoneTitle">Upuść lub przeciągnij pliki tutaj</h3>
                             <p style="font-size: 12px; color: #888; margin-top: 5px;">Duże pliki (powyżej 19 MB) są dzielone automatycznie</p>
-                            <input type="file" id="fileInput" multiple required>
+                            <button type="button" class="btn-choose-files" id="chooseFilesButton">Wybierz pliki</button>
+                            <input type="file" id="fileInput" multiple>
                         </div>
                     </form>
                 </div>
 
+                <div class="current-folder-path" id="currentFolderPath">Folder główny</div>
                 <div class="section-title">Twoje pliki (<span id="file-count">0</span>)</div>
 
                 <div class="files-grid" id="filesGrid">
@@ -97,12 +99,17 @@
             <!-- 3. KOLUMNA PRAWA: FOLDERY KATEGORII -->
             <div class="column-right">
                 <h2>📁 Foldery</h2>
+                <button type="button" class="btn-create-folder" id="createFolderButton" style="display: none;">➕ Dodaj folder</button>
+                <div class="user-folders-list" id="userFoldersList"></div>
+
+                <h3 class="sidebar-subheading">Filtruj pliki</h3>
                 <div class="folder-list">
-                    <button class="folder-btn active" onclick="filterFolder('all', this)">📂 Wszystkie pliki</button>
-                    <button class="folder-btn" onclick="filterFolder('images', this)">🖼️ Obrazy</button>
-                    <button class="folder-btn" onclick="filterFolder('videos', this)">🎬 Wideo</button>
-                    <button class="folder-btn" onclick="filterFolder('audio', this)">🎵 Audio</button>
-                    <button class="folder-btn" onclick="filterFolder('docs', this)">📄 Dokumenty i inne</button>
+                    <button class="folder-btn category-filter-btn active" data-category="all" onclick="filterFolder('all', this)">📂 Wszystkie pliki</button>
+                    <button class="folder-btn category-filter-btn" data-category="images" onclick="filterFolder('images', this)">🖼️ Obrazy</button>
+                    <button class="folder-btn category-filter-btn" data-category="videos" onclick="filterFolder('videos', this)">🎬 Wideo</button>
+                    <button class="folder-btn category-filter-btn" data-category="audio" onclick="filterFolder('audio', this)">🎵 Audio</button>
+                    <button class="folder-btn category-filter-btn" data-category="torrents" onclick="filterFolder('torrents', this)">🧲 Pliki torrent</button>
+                    <button class="folder-btn category-filter-btn" data-category="docs" onclick="filterFolder('docs', this)">📄 Dokumenty i inne</button>
                 </div>
 
                 <section class="risk-zone" id="riskZone" style="display: none;">
@@ -127,6 +134,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=6"></script>
+    <script src="script.js?v=7"></script>
 </body>
 </html>

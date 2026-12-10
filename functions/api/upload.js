@@ -10,6 +10,7 @@ export async function onRequestPost(context) {
         const originalSize = parseInt(formData.get('original_size') || (file ? file.size : 0), 10);
         const chunkIndex = parseInt(formData.get('chunk_index') || '0', 10);
         const totalChunks = parseInt(formData.get('total_chunks') || '1', 10);
+        const folderPath = formData.get('folder_path') || '';
 
         if (!password || password !== env.UPLOAD_PASSWORD) {
             return new Response(JSON.stringify({ status: 'error', error: 'Nieprawidłowe hasło dostępu!' }), {
@@ -23,6 +24,27 @@ export async function onRequestPost(context) {
                 status: 400,
                 headers: { 'Content-Type': 'application/json' }
             });
+        }
+
+        if (typeof folderPath !== 'string' || (folderPath && (
+            folderPath.length > 500 ||
+            folderPath.split('/').some(part => !part || part === '.' || part === '..' || part.length > 80 || /[\\\u0000-\u001f]/.test(part))
+        ))) {
+            return new Response(JSON.stringify({ status: 'error', error: 'Nieprawidłowa ścieżka folderu.' }), {
+                status: 400,
+                headers: { 'Content-Type': 'application/json' }
+            });
+        }
+
+        if (folderPath) {
+            const foldersRaw = await env.MAGAZYN_KV.get('folders_db');
+            const folders = foldersRaw ? JSON.parse(foldersRaw) : [];
+            if (!folders.includes(folderPath)) {
+                return new Response(JSON.stringify({ status: 'error', error: 'Wybrany folder nie istnieje.' }), {
+                    status: 404,
+                    headers: { 'Content-Type': 'application/json' }
+                });
+            }
         }
 
         const apiBase = 'https://' + 'api.telegram.org/bot' + env.TELEGRAM_TOKEN;
@@ -75,6 +97,7 @@ export async function onRequestPost(context) {
             }
             existingRecord.parts[chunkIndex] = fileId;
             existingRecord.tg_message_ids[chunkIndex] = messageId;
+            existingRecord.folder_path = folderPath;
         } else {
             const now = new Date().toLocaleString('pl-PL', {
                 timeZone: 'Europe/Warsaw',
@@ -95,7 +118,8 @@ export async function onRequestPost(context) {
                 tg_message_ids: msgIdsArray,
                 name: originalName,
                 size: originalSize,
-                date: now
+                date: now,
+                folder_path: folderPath
             });
         }
 
