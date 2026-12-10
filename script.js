@@ -390,3 +390,32 @@ function applyCurrentFilter() {
     });
     document.getElementById('file-count').innerText = visibleCount;
 }
+async function deleteFile(fileId, fileName) {
+    const password = sessionStorage.getItem('upload_pass') || '';
+    if (!password) {
+        showAlert('⚠️ Brak uprawnień — zaloguj się jako administrator!', true);
+        return;
+    }
+
+    if (!confirm(`Czy na pewno chcesz trwale usunąć plik:\n"${fileName}"?`)) {
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: fileId, password })
+        });
+        const data = await res.json();
+
+        if (res.ok && data.status === 'success') {
+            showAlert(`🗑️ Usunięto plik: ${fileName}`, false);
+            loadData();
+        } else {
+            showAlert(`⚠️ Błąd usuwania: ${data.error}`, true);
+        }
+    } catch (err) {
+        showAlert('⚠️ Błąd połączenia podczas usuwania pliku.', true);
+    }
+}
