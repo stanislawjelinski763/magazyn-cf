@@ -20,6 +20,15 @@ const dropZoneTitle = document.getElementById('dropZoneTitle');
 const currentFolderPathLabel = document.getElementById('currentFolderPath');
 const userFoldersList = document.getElementById('userFoldersList');
 const createFolderButton = document.getElementById('createFolderButton');
+const filesGrid = document.getElementById('filesGrid');
+const folderDeleteDialog = document.getElementById('folderDeleteDialog');
+const folderDeleteForm = document.getElementById('folderDeleteForm');
+const folderDeletePrompt = document.getElementById('folderDeletePrompt');
+const folderDeletePasswordField = document.getElementById('folderDeletePasswordField');
+const folderDeletePassword = document.getElementById('folderDeletePassword');
+const folderDeleteMessage = document.getElementById('folderDeleteMessage');
+const confirmFolderDeleteButton = document.getElementById('confirmFolderDeleteButton');
+const cancelFolderDeleteButton = document.getElementById('cancelFolderDeleteButton');
 const loading = document.getElementById('loadingOverlay');
 const loadingText = document.getElementById('loadingText');
 const uploadProgressWrapper = document.getElementById('uploadProgressWrapper');
@@ -32,6 +41,8 @@ let currentCategory = 'all';
 let currentFolderPath = '';
 let storedFiles = [];
 let availableFolders = [];
+let pendingFolderDelete = '';
+let pendingFolderHasFiles = false;
 
 // Zarządzanie trybem (admin / gość)
 function enterApp(mode) {
@@ -196,10 +207,81 @@ userFoldersList.addEventListener('click', (event) => {
 
     currentFolderPath = decodeURIComponent(button.dataset.folderPath || '');
     renderFolderList();
-    applyCurrentFilter();
+    renderFiles(storedFiles);
 });
 
 chooseFilesButton.addEventListener('click', () => fileInput.click());
+
+filesGrid.addEventListener('click', (event) => {
+    const openButton = event.target.closest('.folder-open-button');
+    if (openButton) {
+        currentFolderPath = decodeURIComponent(openButton.dataset.folderTarget);
+        currentCategory = 'all';
+        document.querySelectorAll('.category-filter-btn').forEach(button => button.classList.remove('active'));
+        document.querySelector('.category-filter-btn[data-category="all"]')?.classList.add('active');
+        renderFolderList();
+        renderFiles(storedFiles);
+        return;
+    }
+
+    const deleteButton = event.target.closest('.folder-delete-button');
+    if (deleteButton) {
+        openFolderDeleteDialog(decodeURIComponent(deleteButton.dataset.folderPath));
+    }
+});
+
+cancelFolderDeleteButton.addEventListener('click', closeFolderDeleteDialog);
+
+folderDeleteForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    folderDeleteMessage.innerText = '';
+
+    const password = pendingFolderHasFiles
+        ? folderDeletePassword.value.trim()
+        : sessionStorage.getItem('upload_pass') || '';
+    if (!password) {
+        pendingFolderHasFiles = true;
+        folderDeletePasswordField.hidden = false;
+        folderDeletePassword.required = true;
+        folderDeletePassword.focus();
+        folderDeleteMessage.innerText = 'Wpisz hasło administratora.';
+        return;
+    }
+
+    confirmFolderDeleteButton.disabled = true;
+    try {
+        const res = await fetch('/api/delete-folder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                path: pendingFolderDelete,
+                password,
+                ...(pendingFolderHasFiles ? { confirmPassword: password } : {})
+            })
+        });
+        const data = await res.json();
+
+        if (!res.ok || data.status !== 'success') {
+            folderDeleteMessage.innerText = data.error || 'Nie udało się usunąć folderu.';
+            if (res.status === 401 && !pendingFolderHasFiles) {
+                pendingFolderHasFiles = true;
+                folderDeletePasswordField.hidden = false;
+                folderDeletePassword.required = true;
+                folderDeletePassword.value = '';
+                folderDeletePassword.focus();
+            }
+            return;
+        }
+
+        closeFolderDeleteDialog();
+        showAlert(`🗑️ Usunięto folder oraz ${formatFileCount(data.deletedCount)}.`, false);
+        await loadData();
+    } catch (err) {
+        folderDeleteMessage.innerText = 'Błąd połączenia podczas usuwania folderu.';
+    } finally {
+        confirmFolderDeleteButton.disabled = false;
+    }
+});
 
 function showAlert(message, isError = false) {
     alertContainer.innerHTML = `<div class="alert ${isError ? 'alert-local' : 'alert-telegram'}">${message}</div>`;
@@ -209,6 +291,17 @@ function formatBytes(bytes) {
     if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + ' GB';
     if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + ' MB';
     return (bytes / 1024).toFixed(2) + ' KB';
+}
+
+function formatFileCount(count) {
+    const lastDigit = count % 10;
+    const lastTwoDigits = count % 100;
+    const unit = count === 1
+        ? 'plik'
+        : lastDigit >= 2 && lastDigit <= 4 && (lastTwoDigits < 12 || lastTwoDigits > 14)
+            ? 'pliki'
+            : 'plików';
+    return `${count} ${unit}`;
 }
 
 function getFileCategory(filename) {
@@ -250,6 +343,39 @@ function updateFolderContext() {
         : 'Upuść lub przeciągnij pliki tutaj';
 }
 
+function countFilesInFolder(folderPath) {
+    const prefix = `${folderPath}/`;
+    return storedFiles.filter(file => {
+        const fileFolderPath = file.folder_path || '';
+        return fileFolderPath === folderPath || fileFolderPath.startsWith(prefix);
+    }).length;
+}
+
+function openFolderDeleteDialog(folderPath) {
+    pendingFolderDelete = folderPath;
+    pendingFolderHasFiles = countFilesInFolder(folderPath) > 0;
+    const fileCount = countFilesInFolder(folderPath);
+    folderDeletePrompt.innerText = pendingFolderHasFiles
+        ? `Folder „${folderPath}” zawiera ${formatFileCount(fileCount)} (także w podfolderach). Usunięcie jest trwałe.`
+        : `Folder „${folderPath}” nie zawiera plików. Usunąć folder wraz z jego podfolderami?`;
+    folderDeletePasswordField.hidden = !pendingFolderHasFiles;
+    folderDeletePassword.required = pendingFolderHasFiles;
+    folderDeletePassword.value = '';
+    folderDeleteMessage.innerText = '';
+    folderDeleteDialog.hidden = false;
+
+    if (pendingFolderHasFiles) folderDeletePassword.focus();
+    else confirmFolderDeleteButton.focus();
+}
+
+function closeFolderDeleteDialog() {
+    folderDeleteDialog.hidden = true;
+    folderDeletePassword.value = '';
+    folderDeleteMessage.innerText = '';
+    pendingFolderDelete = '';
+    pendingFolderHasFiles = false;
+}
+
 function renderFolderList() {
     const folders = [...new Set(availableFolders)].sort((a, b) => a.localeCompare(b, 'pl'));
     const folderButtons = [
@@ -266,15 +392,40 @@ function renderFolderList() {
 }
 
 function renderFiles(files) {
-    const grid = document.getElementById('filesGrid');
-    if (files.length === 0) {
-        grid.innerHTML = '<div class="empty-state">Brak plików w chmurze.</div>';
-        applyCurrentFilter();
-        return;
-    }
+    const currentEncodedPath = encodeURIComponent(currentFolderPath);
+    const childFolders = [...new Set(availableFolders)]
+        .filter(path => {
+            const parentPath = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+            return parentPath === currentFolderPath;
+        })
+        .sort((a, b) => a.localeCompare(b, 'pl'));
+    const isAdmin = sessionStorage.getItem('magazyn_mode') === 'admin';
+    const folderCards = childFolders.map(folderPath => {
+        const folderName = folderPath.split('/').pop();
+        const folderLocation = currentFolderPath
+            ? `${currentFolderPath}/${folderName}`
+            : `Folder główny/${folderName}`;
+        const folderFileCount = countFilesInFolder(folderPath);
+        const folderDeleteButton = isAdmin
+            ? `<button type="button" class="btn-delete folder-delete-button" data-folder-path="${encodeURIComponent(folderPath)}" title="Usuń folder i jego zawartość">🗑️</button>`
+            : '';
 
+        return `
+            <div class="file-card folder-card" data-category="folders" data-folder-path="${currentEncodedPath}">
+                <div class="file-body folder-card-body">
+                    <button type="button" class="folder-open-button" data-folder-target="${encodeURIComponent(folderPath)}">
+                        <span class="folder-card-icon">📁</span>
+                        <span class="file-name">${escapeHtml(folderName)}</span>
+                    </button>
+                    <div class="file-location">${escapeHtml(folderLocation)}</div>
+                    <div class="file-size">${formatFileCount(folderFileCount)}</div>
+                </div>
+                ${folderDeleteButton}
+            </div>
+        `;
+    }).join('');
     const reversed = [...files].reverse();
-    grid.innerHTML = reversed.map(file => {
+    const fileCards = reversed.map(file => {
         const ext = file.name.split('.').pop().toLowerCase();
         const category = getFileCategory(file.name);
         const fileFolderPath = file.folder_path || '';
@@ -323,6 +474,7 @@ function renderFiles(files) {
             </div>
         `;
     }).join('');
+    filesGrid.innerHTML = folderCards + fileCards;
 
     applyCurrentFilter();
 }
@@ -539,7 +691,7 @@ function applyCurrentFilter() {
         const inCategory = currentCategory === 'all' || card.dataset.category === currentCategory;
         if (inFolder && inCategory) {
             card.style.display = 'flex';
-            visibleCount++;
+            if (!card.classList.contains('folder-card')) visibleCount++;
         } else {
             card.style.display = 'none';
         }
