@@ -161,15 +161,22 @@ function renderFiles(files) {
         const downloadButton = isChunked
             ? `<button onclick="downloadMergedFile('${escapeHtml(file.id)}', '${escapeHtml(file.name)}', ${partsCount})" class="btn-download" style="width:100%; border:none; cursor:pointer;">⬇️ Pobierz i scal (${partsCount} cz.)</button>`
             : `<a href="${proxyUrl}" download="${escapeHtml(file.name)}" class="btn-download">⬇️ Pobierz</a>`;
+        const isAdmin = sessionStorage.getItem('magazyn_mode') === 'admin';
+        const deleteButton = isAdmin
+            ? `<button onclick="deleteFile('${escapeHtml(file.id)}', '${escapeHtml(file.name)}')" class="btn-delete" title="Usuń plik">🗑️</button>`
+            : '';
 
         return `
-            <div class="file-card" data-category="${category}">
+             <div class="file-card" data-category="${category}">
                 <div class="file-body">
                     <div class="file-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
                     <div class="file-size">Rozmiar: ${formatBytes(file.size)}<br>Dodano: ${escapeHtml(file.date)}</div>
                     <div class="thumb-container">${previewHtml}</div>
                 </div>
-                ${downloadButton}
+                <div class="card-actions">
+                    ${downloadButton}
+                    ${deleteButton}
+                </div>
             </div>
         `;
     }).join('');
