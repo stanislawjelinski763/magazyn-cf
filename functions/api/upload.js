@@ -45,6 +45,7 @@ export async function onRequestPost(context) {
         }
 
         const msg = tgData.result;
+        const messageId = msg.message_id || null;
         let fileId = '';
         if (msg.document) fileId = msg.document.file_id;
         else if (msg.photo) fileId = msg.photo[msg.photo.length - 1].file_id;
@@ -79,8 +80,7 @@ export async function onRequestPost(context) {
 
             const partsArray = new Array(totalChunks).fill(null);
             partsArray[chunkIndex] = fileId;
-                const msg = tgData.result;
-        const messageId = msg.message_id || null;
+                
 
 
             files.push({
