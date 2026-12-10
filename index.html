@@ -4,17 +4,47 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Magazyn wypocin</title>
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
+    <!-- EKRAN POWITALNY / LOGOWANIA -->
+    <div class="welcome-overlay" id="welcomeScreen">
+        <div class="welcome-box">
+            <h1>🗂️ Magazyn wypocin</h1>
+            <p>Wybierz tryb dostępu do chmury</p>
+
+            <form id="loginForm" class="welcome-login-form">
+                <input type="password" id="loginPasswordInput" placeholder="🔑 Wpisz hasło administratora..." autocomplete="current-password" required>
+                <button type="submit" class="btn-welcome-primary">Zaloguj się</button>
+            </form>
+            <div id="loginErrorMsg" class="welcome-error"></div>
+
+            <div class="welcome-divider"><span>lub</span></div>
+
+            <button type="button" id="guestBtn" class="btn-welcome-guest">👁️ Przeglądaj jako gość</button>
+        </div>
+    </div>
+
+    <!-- EKRAN ŁADOWANIA Z PASKIEM POSTĘPU -->
     <div class="loading-overlay" id="loadingOverlay">
         <div class="spinner"></div>
         <p id="loadingText">Wysyłam plik... Proszę czekać.</p>
+        <div class="upload-progress-wrapper" id="uploadProgressWrapper" style="display: none;">
+            <div class="upload-progress-bar">
+                <div class="upload-progress-fill" id="uploadProgressFill"></div>
+            </div>
+            <span id="uploadProgressPercent">0%</span>
+        </div>
     </div>
 
-    <div class="container">
+    <!-- GŁÓWNA APLIKACJA (UKRYTA DO CZASU WYBORU TRYBU) -->
+    <div class="container" id="mainApp" style="display: none;">
         <header>
+            <div class="header-top-bar">
+                <span id="modeBadge" class="mode-badge">Tryb: Gość</span>
+                <button type="button" id="switchModeBtn" class="btn-switch-mode">🔑 Zaloguj się</button>
+            </div>
             <h1>Magazyn</h1>
             <p>Chmura oparta na Cloudflare Pages + Telegram API</p>
         </header>
@@ -45,18 +75,17 @@
 
             <!-- 2. KOLUMNA ŚRODKOWA: CHMURA I KAFELKI Z PLIKAMI -->
             <div class="column-center">
-                <div class="auth-bar">
-                    <input type="password" id="uploadPassword" placeholder="🔑 Hasło dostępu do wysyłania plików..." autocomplete="current-password">
+                <!-- Strefa wysyłania (widoczna wyłącznie po zalogowaniu!) -->
+                <div id="uploadSection" style="display: none;">
+                    <form id="uploadForm">
+                        <div class="upload-zone" id="dropZone">
+                            <span class="upload-icon">☁️</span>
+                            <h3>Wybierz pliki lub przeciągnij je tutaj</h3>
+                            <p style="font-size: 12px; color: #888; margin-top: 5px;">Duże pliki (powyżej 19 MB) są dzielone automatycznie</p>
+                            <input type="file" id="fileInput" multiple required>
+                        </div>
+                    </form>
                 </div>
-
-                <form id="uploadForm">
-                    <div class="upload-zone" id="dropZone">
-                        <span class="upload-icon">☁️</span>
-                        <h3>Wybierz pliki lub przeciągnij je tutaj</h3>
-                        <p style="font-size: 12px; color: #888; margin-top: 5px;">Maksymalny rozmiar pojedynczego pliku: 20 MB</p>
-                        <input type="file" id="fileInput" multiple required>
-                    </div>
-                </form>
 
                 <div class="section-title">Twoje pliki (<span id="file-count">0</span>)</div>
 
@@ -87,6 +116,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=4"></script>
+    <script src="script.js?v=6"></script>
 </body>
 </html>
