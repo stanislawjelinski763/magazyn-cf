@@ -79,6 +79,9 @@ export async function onRequestPost(context) {
 
             const partsArray = new Array(totalChunks).fill(null);
             partsArray[chunkIndex] = fileId;
+                const msg = tgData.result;
+        const messageId = msg.message_id || null;
+
 
             files.push({
                 id: fileUuid,
@@ -87,6 +90,7 @@ export async function onRequestPost(context) {
                 name: originalName,
                 size: originalSize,
                 date: now
+                
             });
         }
 
