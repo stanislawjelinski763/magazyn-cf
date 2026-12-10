@@ -1,18 +1,96 @@
+const welcomeScreen = document.getElementById('welcomeScreen');
+const mainApp = document.getElementById('mainApp');
+const uploadSection = document.getElementById('uploadSection');
+const modeBadge = document.getElementById('modeBadge');
+const switchModeBtn = document.getElementById('switchModeBtn');
+const loginForm = document.getElementById('loginForm');
+const loginPasswordInput = document.getElementById('loginPasswordInput');
+const loginErrorMsg = document.getElementById('loginErrorMsg');
+const guestBtn = document.getElementById('guestBtn');
+
 const dropZone = document.getElementById('dropZone');
 const fileInput = document.getElementById('fileInput');
 const loading = document.getElementById('loadingOverlay');
 const loadingText = document.getElementById('loadingText');
+const uploadProgressWrapper = document.getElementById('uploadProgressWrapper');
+const uploadProgressFill = document.getElementById('uploadProgressFill');
+const uploadProgressPercent = document.getElementById('uploadProgressPercent');
 const alertContainer = document.getElementById('alertContainer');
-const passwordInput = document.getElementById('uploadPassword');
 
-const CHUNK_SIZE = 19 * 1024 * 1024; // 19 MB (bezpieczny zapas poniżej limitu 20 MB Telegrama)
+const CHUNK_SIZE = 19 * 1024 * 1024;
 let currentCategory = 'all';
 
-if (sessionStorage.getItem('upload_pass')) {
-    passwordInput.value = sessionStorage.getItem('upload_pass');
+// Zarządzanie trybem (admin / gość)
+function enterApp(mode) {
+    welcomeScreen.style.display = 'none';
+    mainApp.style.display = 'block';
+
+    if (mode === 'admin') {
+        uploadSection.style.display = 'block';
+        modeBadge.innerText = '🔓 Tryb: Administrator';
+        switchModeBtn.innerText = '🚪 Wyloguj się';
+    } else {
+        uploadSection.style.display = 'none';
+        modeBadge.innerText = '👁️ Tryb: Gość';
+        switchModeBtn.innerText = '🔑 Zaloguj się';
+    }
+
+    loadData();
 }
-passwordInput.addEventListener('input', () => {
-    sessionStorage.setItem('upload_pass', passwordInput.value);
+
+// Sprawdzamy, czy użytkownik wybrał już tryb w tej sesji
+const savedMode = sessionStorage.getItem('magazyn_mode');
+const savedPass = sessionStorage.getItem('upload_pass');
+if (savedMode === 'admin' && savedPass) {
+    enterApp('admin');
+} else if (savedMode === 'guest') {
+    enterApp('guest');
+}
+
+// Obsługa przycisku "Przeglądaj jako gość"
+guestBtn.addEventListener('click', () => {
+    sessionStorage.removeItem('upload_pass');
+    sessionStorage.setItem('magazyn_mode', 'guest');
+    enterApp('guest');
+});
+
+// Obsługa formularza logowania
+loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const password = loginPasswordInput.value.trim();
+    if (!password) return;
+
+    loginErrorMsg.innerText = 'Sprawdzam hasło...';
+
+    try {
+        const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password })
+        });
+        const data = await res.json();
+
+        if (res.ok && data.status === 'success') {
+            loginErrorMsg.innerText = '';
+            sessionStorage.setItem('upload_pass', password);
+            sessionStorage.setItem('magazyn_mode', 'admin');
+            enterApp('admin');
+        } else {
+            loginErrorMsg.innerText = data.error || 'Nieprawidłowe hasło!';
+        }
+    } catch (err) {
+        loginErrorMsg.innerText = 'Błąd połączenia z serwerem.';
+    }
+});
+
+// Przycisk przełączania trybu / wylogowania w nagłówku
+switchModeBtn.addEventListener('click', () => {
+    sessionStorage.removeItem('upload_pass');
+    sessionStorage.removeItem('magazyn_mode');
+    loginPasswordInput.value = '';
+    loginErrorMsg.innerText = '';
+    mainApp.style.display = 'none';
+    welcomeScreen.style.display = 'flex';
 });
 
 function showAlert(message, isError = false) {
@@ -71,8 +149,8 @@ function renderFiles(files) {
         if (!isChunked) {
             if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
                 previewHtml = `<a href="${proxyUrl}" target="_blank"><img src="${proxyUrl}" class="preview-thumb" alt="Miniatura" loading="lazy"></a>`;
-            } else if (['mp4', 'webm', 'ogg'].includes(ext)) {
-                previewHtml = `<video src="${proxyUrl}" controls class="preview-thumb"></video>`;
+            } else if (['mp4', 'webm', 'ogg', 'mov'].includes(ext)) {
+                previewHtml = `<video src="${proxyUrl}" controls playsinline preload="metadata" class="preview-thumb"></video>`;
             } else if (['mp3', 'wav'].includes(ext)) {
                 previewHtml = `<audio src="${proxyUrl}" controls style="width: 90%; height: 30px;"></audio>`;
             }
@@ -98,8 +176,8 @@ function renderFiles(files) {
 
     applyCurrentFilter();
 }
-
 async function downloadMergedFile(fileId, fileName, totalParts) {
+    uploadProgressWrapper.style.display = 'none';
     loading.style.display = 'flex';
     const blobs = [];
 
@@ -132,6 +210,7 @@ async function downloadMergedFile(fileId, fileName, totalParts) {
         loading.style.display = 'none';
     }
 }
+
 function renderComments(comments, files) {
     const select = document.getElementById('file_ref');
     select.innerHTML = '<option value="">-- Brak odnośnika --</option>' + 
@@ -170,11 +249,36 @@ document.getElementById('commentForm').addEventListener('submit', async (e) => {
     loadData();
 });
 
+// Wysyłanie pojedynczego kawałka przez XMLHttpRequest (dla paska postępu 0-100%)
+function uploadChunkWithProgress(formData, onProgress) {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/upload', true);
+
+        xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable && typeof onProgress === 'function') {
+                onProgress(e.loaded, e.total);
+            }
+        };
+
+        xhr.onload = () => {
+            try {
+                const data = JSON.parse(xhr.responseText);
+                resolve({ ok: xhr.status >= 200 && xhr.status < 300, data });
+            } catch (err) {
+                reject(new Error('Nieprawidłowa odpowiedź serwera'));
+            }
+        };
+
+        xhr.onerror = () => reject(new Error('Błąd sieci podczas wysyłania pliku.'));
+        xhr.send(formData);
+    });
+}
+
 async function uploadFilesQueue(fileList) {
-    const password = passwordInput.value.trim();
+    const password = sessionStorage.getItem('upload_pass') || '';
     if (!password) {
-        showAlert('⚠️ Wpisz hasło dostępu przed wysłaniem plików!', true);
-        passwordInput.focus();
+        showAlert('⚠️ Sesja wygasła — zaloguj się ponownie!', true);
         return;
     }
 
@@ -182,6 +286,7 @@ async function uploadFilesQueue(fileList) {
     if (totalFiles === 0) return;
 
     loading.style.display = 'flex';
+    uploadProgressWrapper.style.display = 'block';
     let successCount = 0;
     let lastError = '';
 
@@ -198,8 +303,11 @@ async function uploadFilesQueue(fileList) {
             const partName = totalChunks > 1 ? `${currentFile.name}.part${chunkIndex + 1}` : currentFile.name;
 
             loadingText.innerText = totalChunks > 1
-                ? `Plik ${i + 1}/${totalFiles}: ${currentFile.name} (wysyłam część ${chunkIndex + 1} z ${totalChunks})...`
+                ? `Plik ${i + 1}/${totalFiles}: ${currentFile.name} (część ${chunkIndex + 1} z ${totalChunks})...`
                 : `Wysyłam plik ${i + 1} z ${totalFiles}: ${currentFile.name}...`;
+
+            uploadProgressFill.style.width = '0%';
+            uploadProgressPercent.innerText = '0%';
 
             const formData = new FormData();
             formData.append('file', chunkBlob, partName);
@@ -211,16 +319,21 @@ async function uploadFilesQueue(fileList) {
             formData.append('total_chunks', totalChunks.toString());
 
             try {
-                const response = await fetch('/api/upload', { method: 'POST', body: formData });
-                const data = await response.json();
+                const { ok, data } = await uploadChunkWithProgress(formData, (loaded, total) => {
+                    const percent = Math.round((loaded / total) * 100);
+                    uploadProgressFill.style.width = percent + '%';
+                    uploadProgressPercent.innerText = percent === 100
+                        ? '100% (zapisywanie w chmurze Telegram...)'
+                        : `${percent}% (${formatBytes(loaded)} / ${formatBytes(total)})`;
+                });
 
-                if (!response.ok || data.status !== 'success') {
+                if (!ok || data.status !== 'success') {
                     lastError = data.error || 'Błąd autoryzacji lub wysyłki';
                     fileFailed = true;
                     break;
                 }
             } catch (err) {
-                lastError = 'Błąd sieci podczas wysyłania pliku.';
+                lastError = err.message || 'Błąd sieci podczas wysyłania pliku.';
                 fileFailed = true;
                 break;
             }
@@ -232,6 +345,7 @@ async function uploadFilesQueue(fileList) {
     }
 
     loading.style.display = 'none';
+    uploadProgressWrapper.style.display = 'none';
     fileInput.value = '';
 
     if (successCount > 0) {
@@ -276,5 +390,3 @@ function applyCurrentFilter() {
     });
     document.getElementById('file-count').innerText = visibleCount;
 }
-
-loadData();
