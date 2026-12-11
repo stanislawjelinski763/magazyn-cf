@@ -49,6 +49,7 @@ const bulkClearButton = document.getElementById('bulkClearButton');
 const privateUploadInput = document.getElementById('privateUploadInput');
 const storageText = document.getElementById('storageText');
 const lightboxOverlay = document.getElementById('lightboxOverlay');
+const lightboxLoader = document.getElementById('lightboxLoader');
 const lightboxImage = document.getElementById('lightboxImage');
 const lightboxCaption = document.getElementById('lightboxCaption');
 const lightboxClose = document.getElementById('lightboxClose');
@@ -102,8 +103,10 @@ let pendingFolderHasFiles = false;
 let fileSearchQuery = '';
 let fileSortMode = 'newest';
 let fileViewMode = 'grid';
+const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 let lightboxImages = [];
 let lightboxIndex = 0;
+let lightboxRequestId = 0;
 let pendingEditFileId = '';
 let pendingShareFileId = '';
 const selectedFileIds = new Set();
@@ -666,41 +669,84 @@ async function runBulkFileAction(action) {
 
 cancelFolderDeleteButton.addEventListener('click', closeFolderDeleteDialog);
 
-function openLightbox(fileId) {
-    lightboxImages = storedFiles.filter(file => {
-        const ext = (file.name.split('.').pop() || '').toLowerCase();
-        return ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext);
+function isChunkedFile(file) {
+    return (Array.isArray(file.parts) ? file.parts.length : 1) > 1;
+}
+
+function sortFiles(files) {
+    return [...files].sort((a, b) => {
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+        if (fileSortMode === 'oldest') {
+            return (a.uploaded_at || a.date || '').localeCompare(b.uploaded_at || b.date || '');
+        }
+        if (fileSortMode === 'largest') return (b.size || 0) - (a.size || 0);
+        if (fileSortMode === 'name') return (a.name || '').localeCompare(b.name || '', 'pl');
+        return (b.uploaded_at || b.date || '').localeCompare(a.uploaded_at || a.date || '');
     });
-    lightboxIndex = Math.max(0, lightboxImages.findIndex(file => file.id === fileId));
-    if (lightboxImages.length === 0) return;
+}
+
+function openLightbox(fileId) {
+    const visibleImages = storedFiles.filter(file => {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const inFolder = (file.folder_path || '') === currentFolderPath;
+        const inCategory = currentCategory === 'all' || getFileCategory(file.name) === currentCategory;
+        const searchText = `${file.name} ${file.description || ''}`.toLocaleLowerCase('pl');
+        const matchesSearch = !fileSearchQuery || searchText.includes(fileSearchQuery);
+        return inFolder && inCategory && matchesSearch && !isChunkedFile(file) && IMAGE_EXTENSIONS.includes(ext);
+    });
+
+    lightboxImages = sortFiles(visibleImages);
+    lightboxIndex = lightboxImages.findIndex(file => file.id === fileId);
+    if (lightboxIndex === -1) {
+        const targetFile = storedFiles.find(file => file.id === fileId);
+        if (!targetFile) return;
+        lightboxImages = [targetFile];
+        lightboxIndex = 0;
+    }
     showLightboxImage();
 }
 
 function showLightboxImage() {
     const file = lightboxImages[lightboxIndex];
     if (!file) return;
+    const hasMultiple = lightboxImages.length > 1;
+    lightboxPrev.hidden = !hasMultiple;
+    lightboxNext.hidden = !hasMultiple;
     loadLightboxImage(file);
 }
 
 async function loadLightboxImage(file) {
+    const requestId = ++lightboxRequestId;
+    lightboxOverlay.hidden = false;
+    lightboxLoader.hidden = false;
+    lightboxImage.classList.add('is-loading');
+    lightboxImage.alt = file.name;
+    lightboxCaption.innerText = `${file.name} — ${lightboxIndex + 1}/${lightboxImages.length}`;
+
     try {
         const res = await fetchFile(file.id);
         if (!res.ok) throw new Error('Nie udało się załadować zdjęcia.');
-        const url = URL.createObjectURL(await res.blob());
+        const blob = await res.blob();
+        if (requestId !== lightboxRequestId || lightboxOverlay.hidden) return;
+
+        const url = URL.createObjectURL(blob);
         if (lightboxImage.dataset.objectUrl) URL.revokeObjectURL(lightboxImage.dataset.objectUrl);
         lightboxImage.dataset.objectUrl = url;
         lightboxImage.src = url;
+        lightboxImage.classList.remove('is-loading');
+        lightboxLoader.hidden = true;
     } catch (err) {
+        if (requestId !== lightboxRequestId || lightboxOverlay.hidden) return;
         closeLightbox();
         showAlert(`⚠️ ${err.message}`, true);
     }
-    lightboxImage.alt = file.name;
-    lightboxCaption.innerText = `${file.name} — ${lightboxIndex + 1}/${lightboxImages.length}`;
-    lightboxOverlay.hidden = false;
 }
 
 function closeLightbox() {
+    lightboxRequestId++;
     lightboxOverlay.hidden = true;
+    lightboxLoader.hidden = true;
+    lightboxImage.classList.remove('is-loading');
     lightboxImage.removeAttribute('src');
     if (lightboxImage.dataset.objectUrl) {
         URL.revokeObjectURL(lightboxImage.dataset.objectUrl);
@@ -987,7 +1033,7 @@ lightboxClose.addEventListener('click', closeLightbox);
 lightboxPrev.addEventListener('click', () => moveLightbox(-1));
 lightboxNext.addEventListener('click', () => moveLightbox(1));
 lightboxOverlay.addEventListener('click', event => {
-    if (event.target === lightboxOverlay) closeLightbox();
+    if (event.target === lightboxOverlay || event.target.classList.contains('preview-stage')) closeLightbox();
 });
 async function openTextPreview(fileId, fileName) {
     textPreviewTitle.innerText = fileName;
@@ -1275,15 +1321,7 @@ function renderFiles(files) {
             </div>
         `;
     }).join('');
-    const sortedFiles = [...files].sort((a, b) => {
-        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-        if (fileSortMode === 'oldest') {
-            return (a.uploaded_at || a.date || '').localeCompare(b.uploaded_at || b.date || '');
-        }
-        if (fileSortMode === 'largest') return (b.size || 0) - (a.size || 0);
-        if (fileSortMode === 'name') return (a.name || '').localeCompare(b.name || '', 'pl');
-        return (b.uploaded_at || b.date || '').localeCompare(a.uploaded_at || a.date || '');
-    });
+    const sortedFiles = sortFiles(files);
     const fileCards = sortedFiles.map(file => {
         const ext = file.name.split('.').pop().toLowerCase();
         const category = getFileCategory(file.name);
@@ -1292,7 +1330,7 @@ function renderFiles(files) {
         const fileDescription = file.description || '';
         const searchText = `${file.name} ${fileDescription}`.toLocaleLowerCase('pl');
         const partsCount = file.parts ? file.parts.length : 1;
-        const isChunked = partsCount > 1;
+        const isChunked = isChunkedFile(file);
         const proxyUrl = getFileProxyUrl(file.id);
 
         let previewHtml = `<span style="font-size: 35px;">${isChunked ? '📦' : '📄'}</span>`;
@@ -1347,11 +1385,11 @@ function renderFiles(files) {
              <div class="file-card" data-category="${category}" data-folder-path="${encodeURIComponent(fileFolderPath)}" data-file-id="${escapeHtml(file.id)}" data-search-text="${escapeHtml(searchText)}">
                 ${selectCheckbox}
                 <div class="file-body">
+                    <div class="thumb-container">${previewHtml}</div>
                     <div class="file-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
                     <div class="file-location" title="${escapeHtml(fileLocation)}">${escapeHtml(fileLocation)}</div>
                     ${fileDescription ? `<div class="file-description" title="${escapeHtml(fileDescription)}">${escapeHtml(fileDescription)}</div>` : ''}
                     <div class="file-size">Rozmiar: ${formatBytes(file.size)}<br>Dodano: ${escapeHtml(file.date)}</div>
-                    <div class="thumb-container">${previewHtml}</div>
                 </div>
                 <div class="card-actions">
                     ${downloadButton}

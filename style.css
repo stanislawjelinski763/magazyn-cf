@@ -3,9 +3,11 @@ body {
     background-size: 400% 400%;
     animation: plynneTlo 15s ease infinite; 
     color: #ffffff;
-    font-family: Arial, sans-serif;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    line-height: 1.45;
     margin: 0;
-    padding: 20px;
+    padding: 28px 36px;
+    box-sizing: border-box;
 }
 
 @keyframes plynneTlo {
@@ -15,15 +17,15 @@ body {
 }
 
 .container {
-    max-width: 1550px;
+    max-width: 1720px;
     margin: 0 auto;
 }
 
 header {
     text-align: center;
     border-bottom: 2px solid #ff0000;
-    padding-bottom: 15px;
-    margin-bottom: 30px;
+    padding-bottom: 20px;
+    margin-bottom: 32px;
 }
 
 header h1 {
@@ -34,21 +36,22 @@ header h1 {
 
 header p {
     color: #cccccc;
-    margin: 5px 0 0 0;
+    margin: 6px 0 0 0;
 }
 
 .layout-wrapper {
     display: flex;
-    gap: 20px;
+    gap: 28px;
     align-items: flex-start;
 }
 
 .column-left {
-    width: 280px;
-    min-width: 280px;
+    width: 310px;
+    min-width: 310px;
     background-color: #111111;
     border: 2px solid #ff0000;
-    padding: 15px;
+    border-radius: 6px;
+    padding: 20px;
     box-sizing: border-box;
 }
 
@@ -56,17 +59,18 @@ header p {
     color: #ff0000;
     font-size: 18px;
     margin-top: 0;
-    margin-bottom: 15px;
+    margin-bottom: 16px;
     border-bottom: 1px solid #333333;
-    padding-bottom: 5px;
+    padding-bottom: 8px;
 }
 
 .main-comment-form input, .main-comment-form textarea, .main-comment-form select {
     width: 100%;
     background-color: #000000;
     border: 1px solid #333333;
+    border-radius: 4px;
     color: #ffffff;
-    padding: 8px;
+    padding: 10px 12px;
     margin-bottom: 12px;
     box-sizing: border-box;
 }
@@ -88,10 +92,10 @@ header p {
 
 .global-comments-list {
     margin-top: 20px;
-    max-height: 400px;
+    max-height: 460px;
     overflow-y: auto;
     border-top: 1px solid #333333;
-    padding-top: 10px;
+    padding-top: 12px;
 }
 
 .comment-filter-bar {
@@ -117,10 +121,11 @@ header p {
 .comment-box {
     background-color: #050505;
     border-left: 3px solid #ff0000;
-    padding: 8px;
-    margin-bottom: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
     border: 1px solid #222222;
     border-left-width: 3px;
+    border-radius: 4px;
 }
 
 .comment-file-link {
@@ -147,21 +152,23 @@ header p {
     cursor: pointer;
 }
 
-.c-meta { font-size: 11px; color: #888888; }
-.c-text { font-size: 13px; margin: 5px 0; word-break: break-all; }
-.c-ref { font-size: 11px; color: #ff5555; display: block; }
+.c-meta { font-size: 12px; color: #888888; }
+.c-text { font-size: 13.5px; line-height: 1.5; margin: 6px 0; overflow-wrap: anywhere; }
+.c-ref { font-size: 12px; color: #ff5555; display: block; }
 
 .column-center {
     flex: 1;
+    min-width: 0;
 }
 
 .upload-zone {
     background-color: #111111;
     border: 2px dashed #ff0000;
-    padding: 25px;
+    border-radius: 6px;
+    padding: 30px 24px;
     text-align: center;
     position: relative;
-    margin-bottom: 25px;
+    margin-bottom: 28px;
 }
 
 .upload-zone.dragover {
@@ -285,29 +292,31 @@ header p {
 
 .current-folder-path {
     margin: 0 0 10px;
-    color: #888888;
-    font-size: 12px;
+    color: #aaaaaa;
+    font-size: 13px;
     overflow-wrap: anywhere;
 }
 
 .file-toolbar {
     display: flex;
-    gap: 10px;
-    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
 }
 
 .file-toolbar input,
 .file-toolbar select,
 .file-toolbar button {
-    min-height: 38px;
+    min-height: 40px;
     background: #111111;
     border: 1px solid #333333;
+    border-radius: 4px;
     color: #ffffff;
     box-sizing: border-box;
 }
 
 .file-toolbar button {
-    padding: 8px 10px;
+    padding: 9px 14px;
     cursor: pointer;
 }
 
@@ -316,12 +325,12 @@ header p {
 }
 
 .file-toolbar input {
-    flex: 1;
-    padding: 8px 10px;
+    flex: 1 1 220px;
+    padding: 9px 12px;
 }
 
 .file-toolbar select {
-    padding: 8px;
+    padding: 9px 12px;
 }
 
 .file-view-switch {
@@ -391,42 +400,49 @@ header p {
 
 .files-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 15px;
+    grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+    gap: 20px;
 }
 
 .file-card {
     background-color: #111111;
     border: 1px solid #333333;
-    padding: 12px;
+    border-radius: 6px;
+    padding: 16px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    height: 280px;
+    gap: 12px;
+    min-height: 340px;
     overflow: hidden;
     position: relative;
+    transition: border-color 0.15s ease;
+}
+
+.file-card:hover {
+    border-color: #552222;
 }
 
 .files-grid.list-view {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
 }
 
 .files-grid.list-view .file-card:not(.folder-card) {
     height: auto;
-    min-height: 110px;
-    padding: 12px 170px 12px 52px;
+    min-height: 108px;
+    padding: 14px 185px 14px 98px;
     justify-content: center;
 }
 
 .files-grid.list-view .file-card:not(.folder-card) .file-body {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 145px;
+    grid-template-columns: minmax(0, 1fr) 165px;
     grid-template-rows: auto auto auto;
     align-items: center;
-    gap: 2px 10px;
+    gap: 4px 16px;
 }
 
 .files-grid.list-view .file-card:not(.folder-card) .file-name {
@@ -443,6 +459,7 @@ header p {
     grid-column: 1;
     grid-row: 3;
     height: auto;
+    max-height: none;
     margin: 0;
 }
 
@@ -458,13 +475,35 @@ header p {
 
 .files-grid.list-view .file-card:not(.folder-card) .card-actions {
     position: absolute;
-    right: 12px;
-    bottom: 12px;
-    width: 145px;
+    right: 14px;
+    bottom: 14px;
+    width: 155px;
 }
 
 .files-grid.list-view .file-card:not(.folder-card) .btn-edit-file {
-    bottom: 52px;
+    top: 12px;
+    right: 54px;
+    bottom: auto;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .btn-delete {
+    top: 12px;
+    right: 14px;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .btn-pin-file {
+    top: 12px;
+    left: 12px;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .file-select-label {
+    top: 12px;
+    left: 52px;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .btn-private-file {
+    top: 54px;
+    left: 12px;
 }
 
 .files-grid.list-view .folder-card {
@@ -506,8 +545,8 @@ header p {
 
 .file-select-label {
     position: absolute;
-    top: 8px;
-    left: 48px;
+    top: 12px;
+    left: 52px;
     z-index: 4;
     display: grid;
     width: 34px;
@@ -515,7 +554,7 @@ header p {
     place-items: center;
     border: 1px solid #555555;
     border-radius: 4px;
-    background: #111111;
+    background: rgba(17, 17, 17, 0.92);
     opacity: 0;
     pointer-events: none;
 }
@@ -557,7 +596,7 @@ header p {
 }
 
 .folder-card {
-    height: 190px;
+    min-height: 210px;
 }
 
 .folder-card-body {
@@ -587,28 +626,27 @@ header p {
     font-size: 48px;
 }
 
-.file-body { display: flex; flex-direction: column; overflow: hidden; }
-.file-name { font-weight: bold; font-size: 14px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-body { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.file-name { font-weight: bold; font-size: 14px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .file-location {
-    margin-bottom: 5px;
-    color: #777777;
-    font-size: 10px;
+    color: #888888;
+    font-size: 11px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.file-size { font-size: 11px; color: #888888; margin-bottom: 8px; }
+.file-size { font-size: 12px; line-height: 1.45; color: #999999; }
 
 .thumb-container {
-    width: 100% !important;
-    height: 120px !important;
-    max-height: 120px !important;
-    background-color: #000000;
-    margin-bottom: 8px;
+    width: 100%;
+    height: 150px;
+    background-color: #050505;
+    margin-bottom: 4px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid #222222;
+    border: 1px solid #262626;
+    border-radius: 4px;
     overflow: hidden;
     box-sizing: border-box;
 }
@@ -999,8 +1037,9 @@ header p {
     z-index: 1200;
     display: grid;
     place-items: center;
-    padding: 60px 90px;
+    padding: 56px 96px 64px;
     background: rgba(0, 0, 0, 0.94);
+    backdrop-filter: blur(4px);
     box-sizing: border-box;
 }
 
@@ -1008,10 +1047,44 @@ header p {
     display: none;
 }
 
+.preview-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+}
+
+.preview-loader {
+    position: absolute;
+    z-index: 1202;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 24px;
+    border: 1px solid #ff0000;
+    border-radius: 6px;
+    background: rgba(17, 17, 17, 0.92);
+    color: #eeeeee;
+    font-size: 13px;
+}
+
+.preview-loader[hidden] {
+    display: none;
+}
+
 .preview-overlay img {
-    max-width: min(85vw, 1200px);
+    max-width: min(86vw, 1280px);
     max-height: 82vh;
     object-fit: contain;
+    border-radius: 4px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+    transition: opacity 0.18s ease;
+}
+
+.preview-overlay img.is-loading {
+    opacity: 0.2;
 }
 
 .preview-close,
@@ -1019,28 +1092,45 @@ header p {
     position: fixed;
     z-index: 1201;
     border: 1px solid #555555;
-    background: rgba(17, 17, 17, 0.95);
+    border-radius: 6px;
+    background: rgba(17, 17, 17, 0.92);
     color: #ffffff;
     cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.preview-close:hover,
+.preview-nav:hover {
+    border-color: #ff0000;
+    background: rgba(40, 0, 0, 0.95);
 }
 
 .preview-close {
     top: 18px;
     right: 18px;
-    width: 42px;
-    height: 42px;
-    font-size: 30px;
+    width: 44px;
+    height: 44px;
+    font-size: 28px;
+    display: grid;
+    place-items: center;
 }
 
 .preview-nav {
     top: 50%;
+    transform: translateY(-50%);
     width: 52px;
     height: 52px;
-    font-size: 38px;
+    font-size: 34px;
+    display: grid;
+    place-items: center;
 }
 
-.preview-prev { left: 18px; }
-.preview-next { right: 18px; }
+.preview-nav[hidden] {
+    display: none;
+}
+
+.preview-prev { left: 20px; }
+.preview-next { right: 20px; }
 
 .preview-caption {
     position: fixed;
@@ -1048,6 +1138,10 @@ header p {
     left: 50%;
     transform: translateX(-50%);
     max-width: 80vw;
+    padding: 6px 14px;
+    border: 1px solid #333333;
+    border-radius: 4px;
+    background: rgba(17, 17, 17, 0.88);
     color: #dddddd;
     font-size: 13px;
     text-align: center;
@@ -1075,11 +1169,12 @@ header p {
 .btn-download:hover { background-color: #b30000; }
 
 .column-right {
-    width: 240px;
-    min-width: 240px;
+    width: 270px;
+    min-width: 270px;
     background-color: #111111;
     border: 2px solid #ff0000;
-    padding: 15px;
+    border-radius: 6px;
+    padding: 20px;
     box-sizing: border-box;
 }
 
@@ -1087,9 +1182,9 @@ header p {
     color: #ff0000;
     font-size: 18px;
     margin-top: 0;
-    margin-bottom: 15px;
+    margin-bottom: 16px;
     border-bottom: 1px solid #333333;
-    padding-bottom: 5px;
+    padding-bottom: 8px;
 }
 
 .folder-list {
@@ -1449,14 +1544,14 @@ header p {
 
 .btn-edit-file {
     position: absolute;
-    bottom: 52px;
-    right: 8px;
+    top: 52px;
+    right: 12px;
     z-index: 3;
     width: 34px;
     height: 34px;
     border: 1px solid #555555;
     border-radius: 4px;
-    background: #111111;
+    background: rgba(17, 17, 17, 0.92);
     color: #ffffff;
     cursor: pointer;
     opacity: 0;
@@ -1465,14 +1560,14 @@ header p {
 
 .btn-pin-file {
     position: absolute;
-    top: 8px;
-    left: 8px;
+    top: 12px;
+    left: 12px;
     z-index: 3;
     width: 34px;
     height: 34px;
     border: 1px solid #555555;
     border-radius: 4px;
-    background: #111111;
+    background: rgba(17, 17, 17, 0.92);
     cursor: pointer;
     opacity: 0;
     pointer-events: none;
@@ -1487,14 +1582,14 @@ header p {
 
 .btn-private-file {
     position: absolute;
-    top: 48px;
-    left: 8px;
+    top: 52px;
+    left: 12px;
     z-index: 3;
     width: 34px;
     height: 34px;
     border: 1px solid #555555;
     border-radius: 4px;
-    background: #111111;
+    background: rgba(17, 17, 17, 0.92);
     cursor: pointer;
     opacity: 0;
     pointer-events: none;
@@ -1510,8 +1605,9 @@ header p {
 .private-upload-toggle {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
-    margin-top: 12px;
+    margin-top: 14px;
     color: #cccccc;
     font-size: 13px;
     cursor: pointer;
@@ -1524,11 +1620,11 @@ header p {
 }
 
 .file-description {
-    height: 28px;
-    margin: -2px 0 5px;
-    color: #bbbbbb;
-    font-size: 10px;
-    line-height: 14px;
+    max-height: 36px;
+    margin: 2px 0;
+    color: #c4c4c4;
+    font-size: 12px;
+    line-height: 1.4;
     overflow: hidden;
 }
 
@@ -1560,14 +1656,15 @@ header p {
 
 .btn-delete {
     position: absolute;
-    top: 8px;
-    right: 8px;
-    z-index: 2;
+    top: 12px;
+    right: 12px;
+    z-index: 3;
     width: 34px;
     height: 34px;
+    display: flex;
     align-items: center;
     justify-content: center;
-    background-color: #220000;
+    background-color: rgba(34, 0, 0, 0.92);
     color: #ff4444;
     border: 1px solid #ff0000;
     border-radius: 4px;
@@ -1671,4 +1768,83 @@ header p {
     margin-top: 10px;
     color: #ffaaaa;
     font-size: 12px;
+}
+
+@media (max-width: 1280px) {
+    body {
+        padding: 22px 24px;
+    }
+
+    .layout-wrapper {
+        gap: 20px;
+    }
+
+    .column-left {
+        width: 270px;
+        min-width: 270px;
+    }
+
+    .column-right {
+        width: 245px;
+        min-width: 245px;
+    }
+}
+
+@media (max-width: 1024px) {
+    .layout-wrapper {
+        flex-direction: column;
+    }
+
+    .column-center {
+        order: -1;
+        width: 100%;
+    }
+
+    .column-left,
+    .column-right {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+@media (max-width: 640px) {
+    body {
+        padding: 14px;
+    }
+
+    .files-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .files-grid.list-view .file-card:not(.folder-card) {
+        padding: 52px 14px 62px;
+    }
+
+    .files-grid.list-view .file-card:not(.folder-card) .file-body {
+        grid-template-columns: 1fr;
+    }
+
+    .files-grid.list-view .file-card:not(.folder-card) .file-size {
+        grid-column: 1;
+        grid-row: 4;
+    }
+
+    .files-grid.list-view .file-card:not(.folder-card) .card-actions {
+        left: 14px;
+        right: 14px;
+        width: auto;
+    }
+
+    .preview-overlay {
+        padding: 56px 16px 64px;
+    }
+
+    .preview-nav {
+        width: 40px;
+        height: 40px;
+        font-size: 26px;
+    }
+
+    .preview-prev { left: 10px; }
+    .preview-next { right: 10px; }
 }
