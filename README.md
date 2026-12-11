@@ -10,8 +10,12 @@ Lekki, bezdyskowy menedżer plików i panel komentarzy działający w oparciu o 
 * **🔐 Zabezpieczony upload:** Wysyłanie plików jest chronione hasłem (`UPLOAD_PASSWORD`) weryfikowanym po stronie funkcji serwerowej.
 * **🛡️ Bezpieczne proxy pobierania (`/api/file/[id]`):** Token bota Telegrama (`TELEGRAM_TOKEN`) pozostaje całkowicie ukryty w zmiennych środowiskowych Cloudflare i nigdy nie wycieka do kodu strony.
 * **⚡ Kolejka AJAX (Multi-Upload):** Możliwość wybrania przyciskiem lub przeciągnięcia wielu plików do wybranego folderu z podglądem postępu na żywo.
+* **⏳ Ochrona przed limitami Telegrama:** Przy wysyłaniu ponad 10 plików lub części aplikacja robi 4,5-sekundowe przerwy między kolejnymi wysyłkami.
 * **📁 Foldery i filtrowanie plików:** Tworzenie zagnieżdżonych folderów, podgląd lokalizacji, usuwanie folderów z zawartością (z ponownym potwierdzeniem hasła) oraz filtrowanie na *Obrazy*, *Wideo*, *Audio*, *Torrenty* i *Dokumenty*.
 * **🔗 Czasowe udostępnianie plików prywatnych:** Administrator może wygenerować link z jednorazowym kodem dostępu, ważny 1, 7, 30 lub 90 dni. Hasło administratora nie jest częścią linku.
+* **🔎 Wyszukiwanie i podgląd:** Filtrowanie po nazwie i opisie, sortowanie, podgląd zdjęć w Lightboxie oraz podgląd plików `.txt`, `.json` i `.md`.
+* **🗂️ Zarządzanie plikami:** Edycja nazw i opisów, przypinanie do trzech plików, oznaczanie plików jako prywatne oraz kopiowanie linków.
+* **📊 Statystyki i komentarze:** Liczniki plików i rozmiarów, odnośniki z komentarzy prowadzące do plików oraz moderacja komentarzy dostępna dla administratora.
 * **💬 Panel komentarzy:** Możliwość dodawania wpisów w czasie rzeczywistym wraz z opcjonalnym przypisaniem komentarza do konkretnego pliku.
 
 ---
@@ -31,6 +35,8 @@ Lekki, bezdyskowy menedżer plików i panel komentarzy działający w oparciu o 
         ├── delete-folder.js   # POST: Usuwanie folderu i zawartości po potwierdzeniu hasłem
         ├── create-share.js    # POST: Tworzenie czasowego linku dostępu do pliku prywatnego
         ├── shared-file.js     # GET: Walidacja kodu i pobranie metadanych udostępnionego pliku
+        ├── update-file.js     # POST: Edycja metadanych, przypinanie i zmiana prywatności pliku
+        ├── delete-comment.js  # POST: Usuwanie komentarza przez administratora
         ├── upload.js          # POST: Weryfikacja hasła + wysyłka pliku do Telegram Bot API
         ├── comment.js         # POST: Zapisywanie komentarzy w bazie KV
         └── file/
@@ -68,3 +74,7 @@ Lekki, bezdyskowy menedżer plików i panel komentarzy działający w oparciu o 
 ## ⚠️ Uwagi techniczne
 * Standardowe **Telegram Bot API** obsługuje pobieranie plików o maksymalnym rozmiarze **20 MB** na pojedynczy plik.
 * Zalecane jest utrzymywanie repozytorium jako **prywatnego** ze względu na indywidualną strukturę aplikacji.
+
+---
+
+Część kodu w tym projekcie powstała przy wsparciu narzędzi AI.
