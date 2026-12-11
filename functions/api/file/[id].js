@@ -29,6 +29,12 @@ export async function onRequestGet(context) {
     if (!fileRecord) {
         return new Response('Nie znaleziono pliku', { status: 404 });
     }
+    if (fileRecord.private) {
+        const password = url.searchParams.get('password') || request.headers.get('X-Upload-Password');
+        if (password !== env.UPLOAD_PASSWORD) {
+            return new Response('Plik dostępny tylko dla administratora', { status: 403 });
+        }
+    }
 
     let targetTgFileId = fileRecord.tg_file_id;
     if (Array.isArray(fileRecord.parts) && fileRecord.parts[partIndex]) {

@@ -103,6 +103,30 @@ header p {
     border-left-width: 3px;
 }
 
+.comment-file-link {
+    width: 100%;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.comment-file-link:hover {
+    text-decoration: underline;
+}
+
+.comment-delete-button {
+    display: block;
+    margin-left: auto;
+    margin-top: 6px;
+    padding: 4px 7px;
+    border: 1px solid #ff0000;
+    background: #220000;
+    color: #ff4444;
+    cursor: pointer;
+}
+
 .c-meta { font-size: 11px; color: #888888; }
 .c-text { font-size: 13px; margin: 5px 0; word-break: break-all; }
 .c-ref { font-size: 11px; color: #ff5555; display: block; }
@@ -191,6 +215,30 @@ header p {
     overflow-wrap: anywhere;
 }
 
+.file-toolbar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.file-toolbar input,
+.file-toolbar select {
+    min-height: 38px;
+    background: #111111;
+    border: 1px solid #333333;
+    color: #ffffff;
+    box-sizing: border-box;
+}
+
+.file-toolbar input {
+    flex: 1;
+    padding: 8px 10px;
+}
+
+.file-toolbar select {
+    padding: 8px;
+}
+
 .section-title {
     font-size: 20px;
     color: #ff0000;
@@ -216,6 +264,16 @@ header p {
     height: 280px;
     overflow: hidden;
     position: relative;
+}
+
+.file-card.comment-highlight {
+    border-color: #ffffff;
+    box-shadow: 0 0 18px rgba(255, 255, 255, 0.55);
+    animation: comment-highlight-pulse 0.8s ease-in-out 2;
+}
+
+@keyframes comment-highlight-pulse {
+    50% { border-color: #ff0000; }
 }
 
 .folder-card {
@@ -282,6 +340,235 @@ header p {
     max-height: 100% !important;
     object-fit: contain !important;
     display: block !important;
+}
+
+.image-preview-button {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: #000000;
+    cursor: zoom-in;
+}
+
+.text-preview-button {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 0;
+    background: #000000;
+    color: #cccccc;
+    cursor: pointer;
+}
+
+.text-preview-button span {
+    font-size: 38px;
+}
+
+.text-preview-button small {
+    color: #888888;
+}
+
+.text-preview-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1250;
+    display: grid;
+    place-items: center;
+    padding: 30px;
+    background: rgba(0, 0, 0, 0.92);
+    box-sizing: border-box;
+}
+
+.text-preview-overlay[hidden] {
+    display: none;
+}
+
+.text-preview-box {
+    width: min(900px, 92vw);
+    height: min(720px, 82vh);
+    display: flex;
+    flex-direction: column;
+    background: #111111;
+    border: 2px solid #ff0000;
+    box-sizing: border-box;
+}
+
+.text-preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-bottom: 1px solid #333333;
+}
+
+.text-preview-header h2 {
+    margin: 0;
+    color: #ff5555;
+    font-size: 16px;
+}
+
+.text-preview-header button {
+    width: 36px;
+    height: 36px;
+    border: 1px solid #555555;
+    background: #000000;
+    color: #ffffff;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.text-preview-box pre {
+    flex: 1;
+    margin: 0;
+    padding: 16px;
+    overflow: auto;
+    background: #050505;
+    color: #eeeeee;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 13px/1.55 monospace;
+}
+
+.file-edit-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.88);
+    box-sizing: border-box;
+}
+
+.file-edit-overlay[hidden] {
+    display: none;
+}
+
+.file-edit-box {
+    width: 100%;
+    max-width: 480px;
+    padding: 20px;
+    background: #111111;
+    border: 2px solid #ff0000;
+    box-sizing: border-box;
+}
+
+.file-edit-box h2 {
+    margin: 0 0 14px;
+    color: #ff5555;
+}
+
+.file-edit-box label {
+    display: block;
+    margin: 10px 0 6px;
+    color: #cccccc;
+    font-size: 13px;
+}
+
+.file-edit-box input,
+.file-edit-box textarea {
+    width: 100%;
+    padding: 9px;
+    background: #000000;
+    border: 1px solid #555555;
+    color: #ffffff;
+    box-sizing: border-box;
+}
+
+.file-edit-box textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+.file-edit-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.file-edit-actions button {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid #ff0000;
+    color: #ffffff;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#fileEditCancel { background: #111111; }
+#fileEditSubmit { background: #990000; }
+#fileEditSubmit:disabled { opacity: 0.7; cursor: wait; }
+
+.file-edit-message {
+    min-height: 18px;
+    margin-top: 8px;
+    color: #ffaaaa;
+    font-size: 12px;
+}
+
+.preview-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: grid;
+    place-items: center;
+    padding: 60px 90px;
+    background: rgba(0, 0, 0, 0.94);
+    box-sizing: border-box;
+}
+
+.preview-overlay[hidden] {
+    display: none;
+}
+
+.preview-overlay img {
+    max-width: min(85vw, 1200px);
+    max-height: 82vh;
+    object-fit: contain;
+}
+
+.preview-close,
+.preview-nav {
+    position: fixed;
+    z-index: 1201;
+    border: 1px solid #555555;
+    background: rgba(17, 17, 17, 0.95);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.preview-close {
+    top: 18px;
+    right: 18px;
+    width: 42px;
+    height: 42px;
+    font-size: 30px;
+}
+
+.preview-nav {
+    top: 50%;
+    width: 52px;
+    height: 52px;
+    font-size: 38px;
+}
+
+.preview-prev { left: 18px; }
+.preview-next { right: 18px; }
+
+.preview-caption {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 80vw;
+    color: #dddddd;
+    font-size: 13px;
+    text-align: center;
 }
 
 .torrent-preview {
@@ -351,6 +638,19 @@ header p {
     background-color: #ff0000;
     color: #ffffff;
     border-color: #ff0000;
+}
+
+.category-count,
+.folder-count {
+    float: right;
+    min-width: 22px;
+    margin-left: 6px;
+    padding: 2px 5px;
+    border-radius: 10px;
+    background: #333333;
+    color: #ffffff;
+    font-size: 10px;
+    text-align: center;
 }
 
 .empty-state { text-align: center; padding: 30px; color: #888888; border: 1px dashed #333333; grid-column: 1 / -1; }
@@ -644,6 +944,127 @@ header p {
 
 .card-actions .btn-download {
     flex: 1;
+}
+
+.btn-copy-link {
+    position: relative;
+    width: 38px;
+    min-width: 38px;
+    background: #111111;
+    border: 1px solid #555555;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.btn-edit-file {
+    position: absolute;
+    bottom: 52px;
+    right: 8px;
+    z-index: 3;
+    width: 34px;
+    height: 34px;
+    border: 1px solid #555555;
+    border-radius: 4px;
+    background: #111111;
+    color: #ffffff;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.btn-pin-file {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 3;
+    width: 34px;
+    height: 34px;
+    border: 1px solid #555555;
+    border-radius: 4px;
+    background: #111111;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.btn-pin-file.pinned,
+.file-card:hover .btn-pin-file,
+.file-card:focus-within .btn-pin-file {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.btn-private-file {
+    position: absolute;
+    top: 48px;
+    left: 8px;
+    z-index: 3;
+    width: 34px;
+    height: 34px;
+    border: 1px solid #555555;
+    border-radius: 4px;
+    background: #111111;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.btn-private-file.private,
+.file-card:hover .btn-private-file,
+.file-card:focus-within .btn-private-file {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.private-upload-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    color: #cccccc;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.file-card:hover .btn-edit-file,
+.file-card:focus-within .btn-edit-file {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.file-description {
+    height: 28px;
+    margin: -2px 0 5px;
+    color: #bbbbbb;
+    font-size: 10px;
+    line-height: 14px;
+    overflow: hidden;
+}
+
+.btn-copy-link:hover {
+    border-color: #ff0000;
+}
+
+.copy-tooltip {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    transform: translateX(-50%) translateY(4px);
+    z-index: 20;
+    padding: 5px 8px;
+    border-radius: 3px;
+    background: #ffffff;
+    color: #111111;
+    font-size: 11px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.copy-tooltip.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
 }
 
 .btn-delete {

@@ -11,6 +11,7 @@ export async function onRequestPost(context) {
         const chunkIndex = parseInt(formData.get('chunk_index') || '0', 10);
         const totalChunks = parseInt(formData.get('total_chunks') || '1', 10);
         const folderPath = formData.get('folder_path') || '';
+        const isPrivate = formData.get('private') === 'true';
 
         if (!password || password !== env.UPLOAD_PASSWORD) {
             return new Response(JSON.stringify({ status: 'error', error: 'Nieprawidłowe hasło dostępu!' }), {
@@ -98,6 +99,7 @@ export async function onRequestPost(context) {
             existingRecord.parts[chunkIndex] = fileId;
             existingRecord.tg_message_ids[chunkIndex] = messageId;
             existingRecord.folder_path = folderPath;
+            existingRecord.private = isPrivate;
         } else {
             const now = new Date().toLocaleString('pl-PL', {
                 timeZone: 'Europe/Warsaw',
@@ -119,7 +121,9 @@ export async function onRequestPost(context) {
                 name: originalName,
                 size: originalSize,
                 date: now,
-                folder_path: folderPath
+                uploaded_at: new Date().toISOString(),
+                folder_path: folderPath,
+                private: isPrivate
             });
         }
 

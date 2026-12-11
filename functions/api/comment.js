@@ -19,7 +19,13 @@ export async function onRequestPost(context) {
         hour: '2-digit', minute: '2-digit'
     }).replace(',', '');
 
-    comments.push({ author, text, file_ref, date: now });
+    comments.push({
+        id: typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+        author,
+        text,
+        file_ref,
+        date: now
+    });
     await env.MAGAZYN_KV.put('comments_db', JSON.stringify(comments));
 
     return new Response(JSON.stringify({ status: 'success' }), {
