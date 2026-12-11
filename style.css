@@ -369,6 +369,24 @@ header p {
     font-size: 38px;
 }
 
+.private-image-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #080808;
+    color: #cccccc;
+    font-size: 13px;
+}
+
+.private-media-button {
+    width: 90%;
+    padding: 9px;
+    border: 1px solid #555555;
+    background: #111111;
+    color: #ffffff;
+    cursor: pointer;
+}
+
 .text-preview-button small {
     color: #888888;
 }
@@ -509,6 +527,58 @@ header p {
     margin-top: 8px;
     color: #ffaaaa;
     font-size: 12px;
+}
+
+.private-media-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1350;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.92);
+    box-sizing: border-box;
+}
+
+.private-media-overlay[hidden] {
+    display: none;
+}
+
+.private-media-box {
+    position: relative;
+    width: min(900px, 92vw);
+    padding: 50px 20px 20px;
+    background: #111111;
+    border: 2px solid #ff0000;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+.private-media-box video {
+    max-width: 100%;
+    max-height: 75vh;
+}
+
+.private-media-box audio {
+    width: min(600px, 100%);
+}
+
+#privateMediaClose {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #555555;
+    background: #000000;
+    color: #ffffff;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+#privateMediaError {
+    color: #ffaaaa;
+    font-size: 13px;
 }
 
 .preview-overlay {
@@ -937,6 +1007,15 @@ header p {
     font-weight: bold;
     color: #ffffff;
 }
+
+.upload-delay-notice {
+    display: block;
+    margin-top: 8px;
+    color: #cccccc;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
 .card-actions {
     display: flex;
     gap: 6px;

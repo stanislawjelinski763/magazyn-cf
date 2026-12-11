@@ -50,14 +50,21 @@ const fileEditDescription = document.getElementById('fileEditDescription');
 const fileEditMessage = document.getElementById('fileEditMessage');
 const fileEditCancel = document.getElementById('fileEditCancel');
 const fileEditSubmit = document.getElementById('fileEditSubmit');
+const privateMediaOverlay = document.getElementById('privateMediaOverlay');
+const privateMediaClose = document.getElementById('privateMediaClose');
+const privateVideo = document.getElementById('privateVideo');
+const privateAudio = document.getElementById('privateAudio');
+const privateMediaError = document.getElementById('privateMediaError');
 const loading = document.getElementById('loadingOverlay');
 const loadingText = document.getElementById('loadingText');
 const uploadProgressWrapper = document.getElementById('uploadProgressWrapper');
 const uploadProgressFill = document.getElementById('uploadProgressFill');
 const uploadProgressPercent = document.getElementById('uploadProgressPercent');
+const uploadDelayNotice = document.getElementById('uploadDelayNotice');
 const alertContainer = document.getElementById('alertContainer');
 
 const CHUNK_SIZE = 19 * 1024 * 1024;
+const TELEGRAM_UPLOAD_COOLDOWN_MS = 4500;
 let currentCategory = 'all';
 let currentFolderPath = '';
 let storedFiles = [];
@@ -279,6 +286,19 @@ filesGrid.addEventListener('click', (event) => {
         return;
     }
 
+    const privateDownload = event.target.closest('.private-download');
+    if (privateDownload) {
+        downloadPrivateFile(privateDownload.dataset.fileId, privateDownload.dataset.fileName);
+        return;
+    }
+
+    const privateMediaButton = event.target.closest('.private-media-button');
+    if (privateMediaButton) {
+        const file = storedFiles.find(item => item.id === privateMediaButton.dataset.fileId);
+        if (file) openPrivateMedia(file);
+        return;
+    }
+
     const imageButton = event.target.closest('.image-preview-button');
     if (imageButton) {
         openLightbox(imageButton.dataset.fileId);
@@ -317,7 +337,21 @@ function openLightbox(fileId) {
 function showLightboxImage() {
     const file = lightboxImages[lightboxIndex];
     if (!file) return;
-    lightboxImage.src = getFileProxyUrl(file.id);
+    loadLightboxImage(file);
+}
+
+async function loadLightboxImage(file) {
+    try {
+        const res = await fetchFile(file.id);
+        if (!res.ok) throw new Error('Nie udało się załadować zdjęcia.');
+        const url = URL.createObjectURL(await res.blob());
+        if (lightboxImage.dataset.objectUrl) URL.revokeObjectURL(lightboxImage.dataset.objectUrl);
+        lightboxImage.dataset.objectUrl = url;
+        lightboxImage.src = url;
+    } catch (err) {
+        closeLightbox();
+        showAlert(`⚠️ ${err.message}`, true);
+    }
     lightboxImage.alt = file.name;
     lightboxCaption.innerText = `${file.name} — ${lightboxIndex + 1}/${lightboxImages.length}`;
     lightboxOverlay.hidden = false;
@@ -326,7 +360,54 @@ function showLightboxImage() {
 function closeLightbox() {
     lightboxOverlay.hidden = true;
     lightboxImage.removeAttribute('src');
+    if (lightboxImage.dataset.objectUrl) {
+        URL.revokeObjectURL(lightboxImage.dataset.objectUrl);
+        delete lightboxImage.dataset.objectUrl;
+    }
 }
+
+async function openPrivateMedia(file) {
+    privateMediaOverlay.hidden = false;
+    privateMediaError.innerText = 'Ładowanie...';
+    privateVideo.hidden = true;
+    privateAudio.hidden = true;
+
+    try {
+        const res = await fetchFile(file.id);
+        if (!res.ok) throw new Error('Nie udało się pobrać pliku.');
+        const objectUrl = URL.createObjectURL(await res.blob());
+        privateMediaError.innerText = '';
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const player = ['mp3', 'wav'].includes(ext) ? privateAudio : privateVideo;
+        const otherPlayer = player === privateVideo ? privateAudio : privateVideo;
+        if (player.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
+        if (otherPlayer.dataset.objectUrl) URL.revokeObjectURL(otherPlayer.dataset.objectUrl);
+        otherPlayer.pause();
+        otherPlayer.removeAttribute('src');
+        player.src = objectUrl;
+        player.dataset.objectUrl = objectUrl;
+        player.hidden = false;
+    } catch (err) {
+        privateMediaError.innerText = err.message;
+    }
+}
+
+function closePrivateMedia() {
+    privateMediaOverlay.hidden = true;
+    [privateVideo, privateAudio].forEach(player => {
+        player.pause();
+        player.removeAttribute('src');
+        if (player.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
+        delete player.dataset.objectUrl;
+        player.hidden = true;
+    });
+    privateMediaError.innerText = '';
+}
+
+privateMediaClose.addEventListener('click', closePrivateMedia);
+privateMediaOverlay.addEventListener('click', event => {
+    if (event.target === privateMediaOverlay) closePrivateMedia();
+});
 
 async function toggleFilePrivate(fileId) {
     const file = storedFiles.find(item => item.id === fileId);
@@ -447,6 +528,23 @@ async function copyFileLink(fileId, button) {
     }
 }
 
+async function downloadPrivateFile(fileId, fileName) {
+    try {
+        const res = await fetchFile(fileId);
+        if (!res.ok) throw new Error('Nie udało się pobrać pliku.');
+        const objectUrl = URL.createObjectURL(await res.blob());
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
+    } catch (err) {
+        showAlert(`⚠️ ${err.message}`, true);
+    }
+}
+
 function showCopyTooltip(button, text) {
     let tooltip = button.querySelector('.copy-tooltip');
     if (!tooltip) {
@@ -476,7 +574,7 @@ async function openTextPreview(fileId, fileName) {
     textPreviewContent.textContent = 'Ładowanie...';
     textPreviewOverlay.hidden = false;
     try {
-        const res = await fetch(getFileProxyUrl(fileId));
+        const res = await fetchFile(fileId);
         if (!res.ok) throw new Error('Nie udało się pobrać treści pliku.');
         let text = await res.text();
         if (fileName.toLowerCase().endsWith('.json')) {
@@ -496,6 +594,10 @@ textPreviewOverlay.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !privateMediaOverlay.hidden) {
+        closePrivateMedia();
+        return;
+    }
     if (event.key === 'Escape' && !textPreviewOverlay.hidden) {
         textPreviewOverlay.hidden = true;
         return;
@@ -594,11 +696,15 @@ function escapeHtml(str) {
 }
 
 function getFileProxyUrl(fileId, extraParams = '') {
-    const password = sessionStorage.getItem('upload_pass') || '';
     const params = new URLSearchParams(extraParams);
-    if (password) params.set('password', password);
     const query = params.toString();
     return `/api/file/${encodeURIComponent(fileId)}${query ? `?${query}` : ''}`;
+}
+
+function fetchFile(fileId, extraParams = '') {
+    const password = sessionStorage.getItem('upload_pass') || '';
+    const headers = password ? { 'X-Upload-Password': password } : {};
+    return fetch(getFileProxyUrl(fileId, extraParams), { headers });
 }
 
 async function loadData() {
@@ -754,11 +860,17 @@ function renderFiles(files) {
         
         if (!isChunked) {
             if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
-                previewHtml = `<button type="button" class="image-preview-button" data-file-id="${escapeHtml(file.id)}" aria-label="Powiększ ${escapeHtml(file.name)}"><img src="${proxyUrl}" class="preview-thumb" alt="${escapeHtml(file.name)}" loading="lazy"></button>`;
+                previewHtml = file.private
+                    ? `<button type="button" class="image-preview-button private-image-preview" data-file-id="${escapeHtml(file.id)}" aria-label="Powiększ ${escapeHtml(file.name)}"><span>🔒 Podgląd administratora</span></button>`
+                    : `<button type="button" class="image-preview-button" data-file-id="${escapeHtml(file.id)}" aria-label="Powiększ ${escapeHtml(file.name)}"><img src="${proxyUrl}" class="preview-thumb" alt="${escapeHtml(file.name)}" loading="lazy"></button>`;
             } else if (['mp4', 'webm', 'ogg', 'mov'].includes(ext)) {
-                previewHtml = `<video src="${proxyUrl}" controls playsinline preload="metadata" class="preview-thumb"></video>`;
+                previewHtml = file.private
+                    ? `<button type="button" class="private-media-button" data-file-id="${escapeHtml(file.id)}">🔒 Odtwórz jako administrator</button>`
+                    : `<video src="${proxyUrl}" controls playsinline preload="metadata" class="preview-thumb"></video>`;
             } else if (['mp3', 'wav'].includes(ext)) {
-                previewHtml = `<audio src="${proxyUrl}" controls style="width: 90%; height: 30px;"></audio>`;
+                previewHtml = file.private
+                    ? `<button type="button" class="private-media-button" data-file-id="${escapeHtml(file.id)}">🔒 Odtwórz jako administrator</button>`
+                    : `<audio src="${proxyUrl}" controls style="width: 90%; height: 30px;"></audio>`;
             } else if (['txt', 'json', 'md'].includes(ext)) {
                 previewHtml = `<button type="button" class="text-preview-button" data-file-id="${escapeHtml(file.id)}" data-file-name="${escapeHtml(file.name)}"><span>📄</span><small>${escapeHtml(ext.toUpperCase())} FILE</small></button>`;
             }
@@ -771,8 +883,10 @@ function renderFiles(files) {
 
         const downloadButton = isChunked
             ? `<button onclick="downloadMergedFile('${escapeHtml(file.id)}', '${escapeHtml(file.name)}', ${partsCount})" class="btn-download" style="width:100%; border:none; cursor:pointer;">⬇️ Pobierz i scal (${partsCount} cz.)</button>`
-            : `<a href="${proxyUrl}" download="${escapeHtml(file.name)}" class="btn-download">⬇️ Pobierz</a>`;
-        const copyButton = `<button type="button" class="btn-copy-link" data-file-id="${escapeHtml(file.id)}" title="Skopiuj bezpośredni link">🔗</button>`;
+            : file.private
+                ? `<button type="button" class="btn-download private-download" data-file-id="${escapeHtml(file.id)}" data-file-name="${escapeHtml(file.name)}">⬇️ Pobierz</button>`
+                : `<a href="${proxyUrl}" download="${escapeHtml(file.name)}" class="btn-download">⬇️ Pobierz</a>`;
+        const copyButton = `<button type="button" class="btn-copy-link" data-file-id="${escapeHtml(file.id)}" title="${file.private ? 'Skopiuj link (dostępny tylko dla admina)' : 'Skopiuj bezpośredni link'}">🔗</button>`;
         const isAdmin = sessionStorage.getItem('magazyn_mode') === 'admin';
         const deleteButton = isAdmin
             ? `<button onclick="deleteFile('${escapeHtml(file.id)}', '${escapeHtml(file.name)}')" class="btn-delete" title="Usuń plik">🗑️</button>`
@@ -820,7 +934,7 @@ async function downloadMergedFile(fileId, fileName, totalParts) {
     try {
         for (let p = 0; p < totalParts; p++) {
             loadingText.innerText = `Pobieram i scalam: ${fileName} (część ${p + 1} z ${totalParts})...`;
-            const res = await fetch(getFileProxyUrl(fileId, `part=${p}`));
+            const res = await fetchFile(fileId, `part=${p}`);
             if (!res.ok) {
                 throw new Error(`Błąd pobierania części ${p + 1}`);
             }
@@ -990,9 +1104,16 @@ async function uploadFilesQueue(fileList) {
     const totalFiles = fileList.length;
     if (totalFiles === 0) return;
     const folderPath = currentFolderPath;
+    const totalParts = fileList.reduce(
+        (total, file) => total + Math.max(1, Math.ceil(file.size / CHUNK_SIZE)),
+        0
+    );
+    const needsTelegramCooldown = totalParts > 10;
+    let attemptedParts = 0;
 
     loading.style.display = 'flex';
     uploadProgressWrapper.style.display = 'block';
+    uploadDelayNotice.style.display = needsTelegramCooldown ? 'block' : 'none';
     let successCount = 0;
     let lastError = '';
 
@@ -1003,6 +1124,11 @@ async function uploadFilesQueue(fileList) {
         let fileFailed = false;
 
         for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+            if (needsTelegramCooldown && attemptedParts > 0) {
+                await waitForTelegramCooldown();
+            }
+            attemptedParts++;
+
             const start = chunkIndex * CHUNK_SIZE;
             const end = Math.min(start + CHUNK_SIZE, currentFile.size);
             const chunkBlob = currentFile.slice(start, end);
@@ -1054,6 +1180,7 @@ async function uploadFilesQueue(fileList) {
 
     loading.style.display = 'none';
     uploadProgressWrapper.style.display = 'none';
+    uploadDelayNotice.style.display = 'none';
     fileInput.value = '';
 
     if (successCount > 0) {
@@ -1062,6 +1189,22 @@ async function uploadFilesQueue(fileList) {
     } else {
         showAlert(`⚠️ Nie udało się wysłać plików: ${lastError}`, true);
     }
+}
+
+function waitForTelegramCooldown() {
+    const endTime = Date.now() + TELEGRAM_UPLOAD_COOLDOWN_MS;
+    return new Promise(resolve => {
+        const updateCountdown = () => {
+            const remainingMs = endTime - Date.now();
+            if (remainingMs <= 0) {
+                resolve();
+                return;
+            }
+            loadingText.innerText = `Przerwa dla limitu Telegrama — następna wysyłka za ${(remainingMs / 1000).toFixed(1)} s...`;
+            setTimeout(updateCountdown, Math.min(200, remainingMs));
+        };
+        updateCountdown();
+    });
 }
 
 fileInput.addEventListener('change', () => {

@@ -35,6 +35,7 @@
                 <div class="upload-progress-fill" id="uploadProgressFill"></div>
             </div>
             <span id="uploadProgressPercent">0%</span>
+            <span id="uploadDelayNotice" class="upload-delay-notice" style="display: none;">Przy ponad 10 plikach lub częściach wysyłanie może potrwać dłużej z powodu limitów Telegrama — między wysyłkami robimy 4,5 s przerwy.</span>
         </div>
     </div>
 
@@ -197,6 +198,15 @@
                 </div>
                 <div id="fileEditMessage" class="file-edit-message" role="status" aria-live="polite"></div>
             </form>
+        </div>
+    </div>
+
+    <div class="private-media-overlay" id="privateMediaOverlay" hidden>
+        <div class="private-media-box" role="dialog" aria-modal="true">
+            <button type="button" id="privateMediaClose" aria-label="Zamknij podgląd">×</button>
+            <video id="privateVideo" controls playsinline hidden></video>
+            <audio id="privateAudio" controls hidden></audio>
+            <div id="privateMediaError" role="status"></div>
         </div>
     </div>
 

@@ -30,7 +30,7 @@ export async function onRequestGet(context) {
         return new Response('Nie znaleziono pliku', { status: 404 });
     }
     if (fileRecord.private) {
-        const password = url.searchParams.get('password') || request.headers.get('X-Upload-Password');
+        const password = request.headers.get('X-Upload-Password');
         if (password !== env.UPLOAD_PASSWORD) {
             return new Response('Plik dostępny tylko dla administratora', { status: 403 });
         }
