@@ -49,7 +49,7 @@ export async function onRequestPost(context) {
         const activeShares = Array.isArray(shares[fileId])
             ? shares[fileId].filter(share => Date.parse(share.expiresAt) > Date.now())
             : [];
-        activeShares.push({ tokenHash, expiresAt });
+        activeShares.push({ id: crypto.randomUUID(), tokenHash, expiresAt });
         shares[fileId] = activeShares;
         await env.MAGAZYN_KV.put('shares_db', JSON.stringify(shares));
 

@@ -94,6 +94,26 @@ header p {
     padding-top: 10px;
 }
 
+.comment-filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    color: #999999;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+.comment-filter-bar button {
+    flex: 0 0 auto;
+    border: 1px solid #444444;
+    padding: 5px 7px;
+    background: #111111;
+    color: #ffffff;
+    cursor: pointer;
+}
+
 .comment-box {
     background-color: #050505;
     border-left: 3px solid #ff0000;
@@ -154,7 +174,8 @@ header p {
 .upload-icon { font-size: 35px; display: block; margin-bottom: 5px; }
 
 .btn-choose-files,
-.btn-create-folder {
+.btn-create-folder,
+.btn-manage-shares {
     width: 100%;
     background-color: #ff0000;
     color: #ffffff;
@@ -165,13 +186,67 @@ header p {
 }
 
 .btn-choose-files:hover,
-.btn-create-folder:hover {
+.btn-create-folder:hover,
+.btn-manage-shares:hover {
     background-color: #b30000;
 }
 
 .btn-create-folder {
     margin-bottom: 10px;
     background-color: #111111;
+}
+
+.btn-manage-shares {
+    margin-bottom: 10px;
+    background-color: #111111;
+}
+
+.active-shares {
+    margin: 0 0 12px;
+    padding: 10px;
+    border: 1px solid #333333;
+    background: #0a0a0a;
+    font-size: 12px;
+}
+
+.active-shares-note {
+    margin: 0 0 10px;
+    color: #aaaaaa;
+}
+
+.active-share-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 0;
+    border-top: 1px solid #292929;
+}
+
+.active-share-details {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    overflow-wrap: anywhere;
+}
+
+.active-share-details small {
+    color: #999999;
+}
+
+.active-share-revoke {
+    flex: 0 0 auto;
+    border: 1px solid #ff0000;
+    padding: 6px 8px;
+    background: #1a0000;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.active-share-revoke:disabled {
+    opacity: 0.6;
+    cursor: wait;
 }
 
 .user-folders-list {
@@ -222,12 +297,22 @@ header p {
 }
 
 .file-toolbar input,
-.file-toolbar select {
+.file-toolbar select,
+.file-toolbar button {
     min-height: 38px;
     background: #111111;
     border: 1px solid #333333;
     color: #ffffff;
     box-sizing: border-box;
+}
+
+.file-toolbar button {
+    padding: 8px 10px;
+    cursor: pointer;
+}
+
+.file-toolbar button:hover:not(:disabled) {
+    border-color: #ff0000;
 }
 
 .file-toolbar input {
@@ -237,6 +322,63 @@ header p {
 
 .file-toolbar select {
     padding: 8px;
+}
+
+.file-view-switch {
+    display: flex;
+    flex: 0 0 auto;
+}
+
+.file-view-switch button {
+    padding: 8px;
+}
+
+.file-view-switch button.active {
+    border-color: #ff0000;
+    color: #ff6666;
+}
+
+.folder-zip-progress {
+    min-height: 16px;
+    margin: -4px 0 10px;
+    color: #aaaaaa;
+    font-size: 11px;
+}
+
+.bulk-actions {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 10px;
+    background: #111111;
+    border: 1px solid #333333;
+}
+
+.bulk-actions span {
+    flex: 1;
+    min-width: 100px;
+    color: #cccccc;
+    font-size: 12px;
+}
+
+.bulk-actions select,
+.bulk-actions button {
+    min-height: 34px;
+    padding: 7px 9px;
+    border: 1px solid #555555;
+    background: #050505;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.bulk-actions button:hover:not(:disabled) {
+    border-color: #ff0000;
+}
+
+.bulk-actions button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .section-title {
@@ -264,6 +406,144 @@ header p {
     height: 280px;
     overflow: hidden;
     position: relative;
+}
+
+.files-grid.list-view {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) {
+    height: auto;
+    min-height: 110px;
+    padding: 12px 170px 12px 52px;
+    justify-content: center;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .file-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 145px;
+    grid-template-rows: auto auto auto;
+    align-items: center;
+    gap: 2px 10px;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .file-name {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .file-location {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .file-description {
+    grid-column: 1;
+    grid-row: 3;
+    height: auto;
+    margin: 0;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .file-size {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    margin: 0;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .thumb-container {
+    display: none;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .card-actions {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    width: 145px;
+}
+
+.files-grid.list-view .file-card:not(.folder-card) .btn-edit-file {
+    bottom: 52px;
+}
+
+.files-grid.list-view .folder-card {
+    height: auto;
+    min-height: 72px;
+    padding: 8px 48px 8px 12px;
+}
+
+.files-grid.list-view .folder-card-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+}
+
+.files-grid.list-view .folder-open-button {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    text-align: left;
+}
+
+.files-grid.list-view .folder-card-icon {
+    font-size: 24px;
+}
+
+.files-grid.list-view .folder-card .file-location,
+.files-grid.list-view .folder-card .file-size {
+    grid-column: 2;
+    margin: 0;
+}
+
+.files-grid.list-view .folder-card .btn-delete {
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.file-select-label {
+    position: absolute;
+    top: 8px;
+    left: 48px;
+    z-index: 4;
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    border: 1px solid #555555;
+    border-radius: 4px;
+    background: #111111;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.file-card:hover .file-select-label,
+.file-card:focus-within .file-select-label,
+.file-select-label.selected {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.file-select-checkbox {
+    width: 18px;
+    height: 18px;
+    accent-color: #ff0000;
+    cursor: pointer;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 .file-card.comment-highlight {
@@ -489,7 +769,8 @@ header p {
 }
 
 .file-edit-box input,
-.file-edit-box textarea {
+.file-edit-box textarea,
+.file-edit-box select {
     width: 100%;
     padding: 9px;
     background: #000000;
@@ -693,6 +974,18 @@ header p {
     color: #ffffff;
     font-weight: bold;
     cursor: pointer;
+}
+
+.shared-file-page progress {
+    display: block;
+    width: 100%;
+    height: 14px;
+    margin-top: 16px;
+    accent-color: #ff0000;
+}
+
+.shared-file-page progress[hidden] {
+    display: none;
 }
 
 .shared-file-page button:disabled {

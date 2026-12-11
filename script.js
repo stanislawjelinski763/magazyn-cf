@@ -20,6 +20,11 @@ const dropZoneTitle = document.getElementById('dropZoneTitle');
 const currentFolderPathLabel = document.getElementById('currentFolderPath');
 const userFoldersList = document.getElementById('userFoldersList');
 const createFolderButton = document.getElementById('createFolderButton');
+const manageSharesButton = document.getElementById('manageSharesButton');
+const activeSharesPanel = document.getElementById('activeSharesPanel');
+const activeSharesList = document.getElementById('activeSharesList');
+const commentFilterLabel = document.getElementById('commentFilterLabel');
+const clearCommentFilterButton = document.getElementById('clearCommentFilter');
 const filesGrid = document.getElementById('filesGrid');
 const folderDeleteDialog = document.getElementById('folderDeleteDialog');
 const folderDeleteForm = document.getElementById('folderDeleteForm');
@@ -31,6 +36,16 @@ const confirmFolderDeleteButton = document.getElementById('confirmFolderDeleteBu
 const cancelFolderDeleteButton = document.getElementById('cancelFolderDeleteButton');
 const fileSearchInput = document.getElementById('fileSearchInput');
 const fileSortSelect = document.getElementById('fileSortSelect');
+const gridViewButton = document.getElementById('gridViewButton');
+const listViewButton = document.getElementById('listViewButton');
+const downloadFolderZipButton = document.getElementById('downloadFolderZipButton');
+const folderZipProgress = document.getElementById('folderZipProgress');
+const bulkActions = document.getElementById('bulkActions');
+const bulkSelectedCount = document.getElementById('bulkSelectedCount');
+const bulkTargetFolder = document.getElementById('bulkTargetFolder');
+const bulkMoveButton = document.getElementById('bulkMoveButton');
+const bulkDeleteButton = document.getElementById('bulkDeleteButton');
+const bulkClearButton = document.getElementById('bulkClearButton');
 const privateUploadInput = document.getElementById('privateUploadInput');
 const storageText = document.getElementById('storageText');
 const lightboxOverlay = document.getElementById('lightboxOverlay');
@@ -47,6 +62,7 @@ const fileEditDialog = document.getElementById('fileEditDialog');
 const fileEditForm = document.getElementById('fileEditForm');
 const fileEditName = document.getElementById('fileEditName');
 const fileEditDescription = document.getElementById('fileEditDescription');
+const fileEditFolder = document.getElementById('fileEditFolder');
 const fileEditMessage = document.getElementById('fileEditMessage');
 const fileEditCancel = document.getElementById('fileEditCancel');
 const fileEditSubmit = document.getElementById('fileEditSubmit');
@@ -78,15 +94,19 @@ const TELEGRAM_UPLOAD_COOLDOWN_MS = 4500;
 let currentCategory = 'all';
 let currentFolderPath = '';
 let storedFiles = [];
+let storedComments = [];
+let commentFileFilter = '';
 let availableFolders = [];
 let pendingFolderDelete = '';
 let pendingFolderHasFiles = false;
 let fileSearchQuery = '';
 let fileSortMode = 'newest';
+let fileViewMode = 'grid';
 let lightboxImages = [];
 let lightboxIndex = 0;
 let pendingEditFileId = '';
 let pendingShareFileId = '';
+const selectedFileIds = new Set();
 
 // Zarządzanie trybem (admin / gość)
 function enterApp(mode) {
@@ -97,12 +117,17 @@ function enterApp(mode) {
         uploadSection.style.display = 'block';
         riskZone.style.display = 'block';
         createFolderButton.style.display = 'block';
+        manageSharesButton.style.display = 'block';
+        bulkActions.style.display = 'flex';
         modeBadge.innerText = '🔓 Tryb: Administrator';
         switchModeBtn.innerText = '🚪 Wyloguj się';
     } else {
         uploadSection.style.display = 'none';
         riskZone.style.display = 'none';
         createFolderButton.style.display = 'none';
+        manageSharesButton.style.display = 'none';
+        activeSharesPanel.hidden = true;
+        bulkActions.style.display = 'none';
         modeBadge.innerText = '👁️ Tryb: Gość';
         switchModeBtn.innerText = '🔑 Zaloguj się';
     }
@@ -124,6 +149,11 @@ guestBtn.addEventListener('click', () => {
     sessionStorage.removeItem('upload_pass');
     sessionStorage.setItem('magazyn_mode', 'guest');
     enterApp('guest');
+});
+
+clearCommentFilterButton.addEventListener('click', () => {
+    commentFileFilter = '';
+    renderComments(storedComments, storedFiles);
 });
 
 // Obsługa formularza logowania
@@ -250,8 +280,87 @@ userFoldersList.addEventListener('click', (event) => {
     if (!button) return;
 
     currentFolderPath = decodeURIComponent(button.dataset.folderPath || '');
+    selectedFileIds.clear();
     renderFolderList();
     renderFiles(storedFiles);
+});
+
+async function loadActiveShares() {
+    activeSharesList.replaceChildren();
+    const password = sessionStorage.getItem('upload_pass') || '';
+    if (!password) {
+        activeSharesList.textContent = 'Zaloguj się ponownie jako administrator.';
+        return;
+    }
+
+    activeSharesList.textContent = 'Ładowanie linków...';
+    try {
+        const res = await fetch('/api/manage-shares', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'list', password })
+        });
+        const data = await res.json();
+        if (!res.ok || data.status !== 'success') {
+            throw new Error(data.error || 'Nie udało się pobrać linków.');
+        }
+
+        activeSharesList.replaceChildren();
+        if (data.shares.length === 0) {
+            activeSharesList.textContent = 'Brak aktywnych linków.';
+            return;
+        }
+
+        data.shares.forEach(share => {
+            const item = document.createElement('div');
+            item.className = 'active-share-item';
+            const details = document.createElement('div');
+            details.className = 'active-share-details';
+            const fileName = document.createElement('strong');
+            fileName.textContent = share.fileName;
+            const expiry = document.createElement('small');
+            expiry.textContent = `Wygasa: ${new Date(share.expiresAt).toLocaleString('pl-PL')}`;
+            details.append(fileName, expiry);
+
+            const revokeButton = document.createElement('button');
+            revokeButton.type = 'button';
+            revokeButton.className = 'active-share-revoke';
+            revokeButton.textContent = 'Unieważnij';
+            revokeButton.addEventListener('click', async () => {
+                if (!confirm(`Unieważnić link do pliku „${share.fileName}”?`)) return;
+                revokeButton.disabled = true;
+                try {
+                    const revokeRes = await fetch('/api/manage-shares', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            action: 'revoke',
+                            fileId: share.fileId,
+                            shareId: share.id,
+                            password
+                        })
+                    });
+                    const revokeData = await revokeRes.json();
+                    if (!revokeRes.ok || revokeData.status !== 'success') {
+                        throw new Error(revokeData.error || 'Nie udało się unieważnić linku.');
+                    }
+                    await loadActiveShares();
+                } catch (err) {
+                    showAlert(`⚠️ ${err.message}`, true);
+                    revokeButton.disabled = false;
+                }
+            });
+            item.append(details, revokeButton);
+            activeSharesList.append(item);
+        });
+    } catch (err) {
+        activeSharesList.textContent = err.message;
+    }
+}
+
+manageSharesButton.addEventListener('click', async () => {
+    activeSharesPanel.hidden = !activeSharesPanel.hidden;
+    if (!activeSharesPanel.hidden) await loadActiveShares();
 });
 
 chooseFilesButton.addEventListener('click', () => fileInput.click());
@@ -266,7 +375,164 @@ fileSortSelect.addEventListener('change', () => {
     renderFiles(storedFiles);
 });
 
+function setFileViewMode(mode) {
+    fileViewMode = mode;
+    filesGrid.classList.toggle('list-view', fileViewMode === 'list');
+    gridViewButton.classList.toggle('active', fileViewMode === 'grid');
+    listViewButton.classList.toggle('active', fileViewMode === 'list');
+    gridViewButton.setAttribute('aria-pressed', String(fileViewMode === 'grid'));
+    listViewButton.setAttribute('aria-pressed', String(fileViewMode === 'list'));
+}
+
+gridViewButton.addEventListener('click', () => setFileViewMode('grid'));
+listViewButton.addEventListener('click', () => setFileViewMode('list'));
+
+downloadFolderZipButton.addEventListener('click', downloadCurrentFolderZip);
+
+function createCrc32Table() {
+    return Array.from({ length: 256 }, (_, value) => {
+        let crc = value;
+        for (let bit = 0; bit < 8; bit++) {
+            crc = (crc & 1) ? (0xedb88320 ^ (crc >>> 1)) : (crc >>> 1);
+        }
+        return crc >>> 0;
+    });
+}
+
+const crc32Table = createCrc32Table();
+
+function calculateCrc32(bytes) {
+    let crc = 0xffffffff;
+    for (const byte of bytes) crc = crc32Table[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
+}
+
+function createZipHeaders(nameBytes, crc, size, offset, dosTime, dosDate) {
+    const local = new Uint8Array(30 + nameBytes.length);
+    const localView = new DataView(local.buffer);
+    localView.setUint32(0, 0x04034b50, true);
+    localView.setUint16(4, 20, true);
+    localView.setUint16(6, 0x0800, true);
+    localView.setUint16(8, 0, true);
+    localView.setUint16(10, dosTime, true);
+    localView.setUint16(12, dosDate, true);
+    localView.setUint32(14, crc, true);
+    localView.setUint32(18, size, true);
+    localView.setUint32(22, size, true);
+    localView.setUint16(26, nameBytes.length, true);
+    local.set(nameBytes, 30);
+
+    const central = new Uint8Array(46 + nameBytes.length);
+    const centralView = new DataView(central.buffer);
+    centralView.setUint32(0, 0x02014b50, true);
+    centralView.setUint16(4, 20, true);
+    centralView.setUint16(6, 20, true);
+    centralView.setUint16(8, 0x0800, true);
+    centralView.setUint16(10, 0, true);
+    centralView.setUint16(12, dosTime, true);
+    centralView.setUint16(14, dosDate, true);
+    centralView.setUint32(16, crc, true);
+    centralView.setUint32(20, size, true);
+    centralView.setUint32(24, size, true);
+    centralView.setUint16(28, nameBytes.length, true);
+    centralView.setUint32(42, offset, true);
+    central.set(nameBytes, 46);
+    return { local, central };
+}
+
+async function getFileBlob(file) {
+    const partIndexes = Array.isArray(file.parts)
+        ? file.parts.map((part, index) => part ? index : -1).filter(index => index >= 0)
+        : [0];
+    if (partIndexes.length === 0) throw new Error(`Brak zapisanych części pliku „${file.name}”.`);
+
+    const chunks = [];
+    for (let index = 0; index < partIndexes.length; index++) {
+        const response = await fetchFile(file.id, `part=${partIndexes[index]}`);
+        if (!response.ok) throw new Error(`Nie udało się pobrać pliku „${file.name}”.`);
+        chunks.push(await response.blob());
+    }
+    return new Blob(chunks);
+}
+
+async function downloadCurrentFolderZip() {
+    const prefix = currentFolderPath ? `${currentFolderPath}/` : '';
+    const files = storedFiles.filter(file => {
+        const path = file.folder_path || '';
+        return currentFolderPath ? path === currentFolderPath || path.startsWith(prefix) : true;
+    });
+    if (files.length === 0) {
+        folderZipProgress.innerText = 'W tym folderze nie ma plików do spakowania.';
+        return;
+    }
+
+    const expectedSize = files.reduce((total, file) => total + (Number(file.size) || 0), 0);
+    if (files.length > 65535 || expectedSize > 0xffffffff) {
+        folderZipProgress.innerText = 'Folder jest zbyt duży dla archiwum ZIP tworzonego w przeglądarce (limit 4 GB).';
+        return;
+    }
+
+    downloadFolderZipButton.disabled = true;
+    const zipParts = [];
+    const centralParts = [];
+    let offset = 0;
+    const now = new Date();
+    const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+    const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+
+    try {
+        for (let index = 0; index < files.length; index++) {
+            const file = files[index];
+            folderZipProgress.innerText = `Pobieram i pakuję ${index + 1} z ${files.length}: ${file.name}`;
+            const blob = await getFileBlob(file);
+            if (blob.size > 0xffffffff) throw new Error('Pojedynczy plik przekracza limit ZIP 4 GB.');
+
+            const relativeFolder = (file.folder_path || '')
+                .slice(currentFolderPath ? currentFolderPath.length : 0)
+                .replace(/^\/+/, '');
+            const archivePath = `${relativeFolder ? `${relativeFolder}/` : ''}${file.name}`;
+            const nameBytes = new TextEncoder().encode(archivePath);
+            const crc = calculateCrc32(new Uint8Array(await blob.arrayBuffer()));
+            const headers = createZipHeaders(nameBytes, crc, blob.size, offset, dosTime, dosDate);
+            zipParts.push(headers.local, blob);
+            centralParts.push(headers.central);
+            offset += headers.local.length + blob.size;
+        }
+
+        const centralSize = centralParts.reduce((total, part) => total + part.length, 0);
+        const end = new Uint8Array(22);
+        const endView = new DataView(end.buffer);
+        endView.setUint32(0, 0x06054b50, true);
+        endView.setUint16(8, files.length, true);
+        endView.setUint16(10, files.length, true);
+        endView.setUint32(12, centralSize, true);
+        endView.setUint32(16, offset, true);
+
+        const zip = new Blob([...zipParts, ...centralParts, end], { type: 'application/zip' });
+        const objectUrl = URL.createObjectURL(zip);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = `${currentFolderPath.split('/').pop() || 'folder-glowny'}.zip`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+        folderZipProgress.innerText = `Gotowe — spakowano ${formatFileCount(files.length)}.`;
+    } catch (err) {
+        folderZipProgress.innerText = `Błąd tworzenia archiwum: ${err.message}`;
+    } finally {
+        downloadFolderZipButton.disabled = false;
+    }
+}
+
 filesGrid.addEventListener('click', (event) => {
+    const fileCard = event.target.closest('.file-card:not(.folder-card)');
+    if (fileCard && !event.target.closest('button, a, input, video, audio, select, textarea')) {
+        commentFileFilter = fileCard.dataset.fileId || '';
+        renderComments(storedComments, storedFiles);
+        return;
+    }
+
     const privateButton = event.target.closest('.btn-private-file');
     if (privateButton) {
         toggleFilePrivate(privateButton.dataset.fileId);
@@ -321,6 +587,7 @@ filesGrid.addEventListener('click', (event) => {
     const openButton = event.target.closest('.folder-open-button');
     if (openButton) {
         currentFolderPath = decodeURIComponent(openButton.dataset.folderTarget);
+        selectedFileIds.clear();
         currentCategory = 'all';
         document.querySelectorAll('.category-filter-btn').forEach(button => button.classList.remove('active'));
         document.querySelector('.category-filter-btn[data-category="all"]')?.classList.add('active');
@@ -334,6 +601,68 @@ filesGrid.addEventListener('click', (event) => {
         openFolderDeleteDialog(decodeURIComponent(deleteButton.dataset.folderPath));
     }
 });
+
+filesGrid.addEventListener('change', event => {
+    const checkbox = event.target.closest('.file-select-checkbox');
+    if (!checkbox) return;
+    if (checkbox.checked) selectedFileIds.add(checkbox.dataset.fileId);
+    else selectedFileIds.delete(checkbox.dataset.fileId);
+    checkbox.closest('.file-select-label').classList.toggle('selected', checkbox.checked);
+    updateBulkActions();
+});
+
+bulkClearButton.addEventListener('click', () => {
+    selectedFileIds.clear();
+    filesGrid.querySelectorAll('.file-select-checkbox').forEach(checkbox => {
+        checkbox.checked = false;
+    });
+    updateBulkActions();
+});
+
+bulkMoveButton.addEventListener('click', () => runBulkFileAction('move'));
+bulkDeleteButton.addEventListener('click', () => runBulkFileAction('delete'));
+
+async function runBulkFileAction(action) {
+    const ids = [...selectedFileIds];
+    if (ids.length === 0) return;
+    const password = sessionStorage.getItem('upload_pass') || '';
+    if (!password) {
+        showAlert('⚠️ Zaloguj się ponownie jako administrator.', true);
+        return;
+    }
+
+    if (action === 'delete' && !confirm(`Czy na pewno trwale usunąć ${formatFileCount(ids.length)}?`)) return;
+    bulkMoveButton.disabled = true;
+    bulkDeleteButton.disabled = true;
+    try {
+        const res = await fetch('/api/bulk-files', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action,
+                ids,
+                folderPath: bulkTargetFolder.value,
+                password
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || data.status !== 'success') {
+            showAlert(`⚠️ ${data.error || 'Operacja grupowa nie powiodła się.'}`, true);
+            return;
+        }
+
+        selectedFileIds.clear();
+        showAlert(action === 'move'
+            ? `📁 Przeniesiono ${formatFileCount(data.affectedCount)}.`
+            : `🗑️ Usunięto ${formatFileCount(data.affectedCount)}.`, false);
+        await loadData();
+    } catch (err) {
+        showAlert('⚠️ Błąd połączenia podczas operacji grupowej.', true);
+    } finally {
+        bulkMoveButton.disabled = false;
+        bulkDeleteButton.disabled = false;
+    }
+}
 
 cancelFolderDeleteButton.addEventListener('click', closeFolderDeleteDialog);
 
@@ -476,6 +805,11 @@ function openFileEditDialog(fileId) {
     pendingEditFileId = fileId;
     fileEditName.value = file.name || '';
     fileEditDescription.value = file.description || '';
+    fileEditFolder.innerHTML = '<option value="">Folder główny</option>' + [...new Set(availableFolders)]
+        .sort((a, b) => a.localeCompare(b, 'pl'))
+        .map(path => `<option value="${escapeHtml(path)}">${escapeHtml(path)}</option>`)
+        .join('');
+    fileEditFolder.value = file.folder_path || '';
     fileEditMessage.innerText = '';
     fileEditDialog.hidden = false;
     fileEditName.focus();
@@ -505,7 +839,8 @@ fileEditForm.addEventListener('submit', async event => {
                 id: pendingEditFileId,
                 password,
                 name: fileEditName.value,
-                description: fileEditDescription.value
+                description: fileEditDescription.value,
+                folder_path: fileEditFolder.value
             })
         });
         const data = await res.json();
@@ -800,10 +1135,14 @@ async function loadData() {
         });
         const data = await res.json();
         storedFiles = Array.isArray(data.files) ? data.files : [];
+        storedComments = Array.isArray(data.comments) ? data.comments : [];
+        for (const id of selectedFileIds) {
+            if (!storedFiles.some(file => file.id === id)) selectedFileIds.delete(id);
+        }
         availableFolders = Array.isArray(data.folders) ? data.folders : [];
         renderFolderList();
         renderFiles(storedFiles);
-        renderComments(data.comments || [], storedFiles);
+        renderComments(storedComments, storedFiles);
         updateStorageStats();
     } catch (err) {
         document.getElementById('filesGrid').innerHTML = '<div class="empty-state">Błąd połączenia z bazą danych KV.</div>';
@@ -885,10 +1224,25 @@ function renderFolderList() {
         })
     ];
     userFoldersList.innerHTML = folderButtons.join('');
+    const previousTarget = bulkTargetFolder.value;
+    bulkTargetFolder.innerHTML = '<option value="">Folder główny</option>' + folders.map(path =>
+        `<option value="${escapeHtml(path)}">${escapeHtml(path)}</option>`
+    ).join('');
+    if (folders.includes(previousTarget)) bulkTargetFolder.value = previousTarget;
+    updateBulkActions();
     updateFolderContext();
 }
 
+function updateBulkActions() {
+    const count = selectedFileIds.size;
+    bulkSelectedCount.innerText = count ? `Zaznaczono: ${formatFileCount(count)}` : 'Zaznacz pliki';
+    bulkMoveButton.disabled = count === 0;
+    bulkDeleteButton.disabled = count === 0;
+    bulkClearButton.disabled = count === 0;
+}
+
 function renderFiles(files) {
+    filesGrid.classList.toggle('list-view', fileViewMode === 'list');
     const currentEncodedPath = encodeURIComponent(currentFolderPath);
     const childFolders = [...new Set(availableFolders)]
         .filter(path => {
@@ -985,9 +1339,13 @@ function renderFiles(files) {
         const privateButton = isAdmin
             ? `<button type="button" class="btn-private-file${file.private ? ' private' : ''}" data-file-id="${escapeHtml(file.id)}" title="${file.private ? 'Prywatny — tylko dla admina' : 'Udostępniony — widoczny dla gości'}">${file.private ? '🔒' : '🔓'}</button>`
             : '';
+        const selectCheckbox = isAdmin
+            ? `<label class="file-select-label${selectedFileIds.has(file.id) ? ' selected' : ''}" title="Zaznacz plik"><input type="checkbox" class="file-select-checkbox" data-file-id="${escapeHtml(file.id)}"${selectedFileIds.has(file.id) ? ' checked' : ''}><span class="sr-only">Zaznacz ${escapeHtml(file.name)}</span></label>`
+            : '';
 
         return `
              <div class="file-card" data-category="${category}" data-folder-path="${encodeURIComponent(fileFolderPath)}" data-file-id="${escapeHtml(file.id)}" data-search-text="${escapeHtml(searchText)}">
+                ${selectCheckbox}
                 <div class="file-body">
                     <div class="file-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
                     <div class="file-location" title="${escapeHtml(fileLocation)}">${escapeHtml(fileLocation)}</div>
@@ -1048,19 +1406,31 @@ async function downloadMergedFile(fileId, fileName, totalParts) {
 
 function renderComments(comments, files) {
     const select = document.getElementById('file_ref');
+    const selectedReference = select.value;
     select.innerHTML = '<option value="">-- Brak odnośnika --</option>' + 
         files.map(f => `<option value="${escapeHtml(f.name)}">${escapeHtml(f.name)}</option>`).join('');
+    if (files.some(file => file.name === selectedReference)) select.value = selectedReference;
 
     const list = document.getElementById('commentsList');
-    if (comments.length === 0) {
-        list.innerHTML = '<p style="color: #666; font-style: italic; padding: 10px;">Brak komentarzy.</p>';
+    const selectedFile = files.find(file => file.id === commentFileFilter);
+    if (commentFileFilter && !selectedFile) commentFileFilter = '';
+    const visibleComments = comments
+        .map((comment, index) => ({ comment, index }))
+        .filter(({ comment }) => !commentFileFilter || comment.file_ref === selectedFile.name)
+        .reverse();
+
+    commentFilterLabel.textContent = commentFileFilter
+        ? `Komentarze dla pliku: ${selectedFile.name}`
+        : 'Kliknij kafelek pliku, aby filtrować komentarze.';
+    clearCommentFilterButton.hidden = !commentFileFilter;
+
+    if (visibleComments.length === 0) {
+        list.innerHTML = `<p style="color: #666; font-style: italic; padding: 10px;">${commentFileFilter ? 'Brak komentarzy dla tego pliku.' : 'Brak komentarzy.'}</p>`;
         return;
     }
 
-    const reversed = [...comments].reverse();
     const isAdmin = sessionStorage.getItem('magazyn_mode') === 'admin';
-    list.innerHTML = reversed.map((c, reverseIndex) => {
-        const commentIndex = comments.length - 1 - reverseIndex;
+    list.innerHTML = visibleComments.map(({ comment: c, index: commentIndex }) => {
         const deleteButton = isAdmin
             ? `<button type="button" class="comment-delete-button" data-comment-index="${commentIndex}" data-comment-id="${escapeHtml(c.id || '')}" title="Usuń komentarz">🗑️</button>`
             : '';

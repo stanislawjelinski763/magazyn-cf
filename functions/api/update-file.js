@@ -11,6 +11,7 @@ export async function onRequestPost(context) {
             : '';
         const updatePinned = typeof body.pinned === 'boolean';
         const updatePrivate = typeof body.private === 'boolean';
+        const updateFolder = body.folder_path !== undefined;
 
         if (!password || password !== env.UPLOAD_PASSWORD) {
             return new Response(JSON.stringify({ status: 'error', error: 'Nieprawidłowe hasło administratora!' }), {
@@ -30,6 +31,18 @@ export async function onRequestPost(context) {
                 headers: { 'Content-Type': 'application/json' }
             });
         }
+        if (updateFolder && (
+            typeof body.folder_path !== 'string' ||
+            body.folder_path.length > 500 ||
+            (body.folder_path && body.folder_path.split('/').some(part =>
+                !part || part === '.' || part === '..' || part.length > 80 || /[\\\u0000-\u001f]/.test(part)
+            ))
+        )) {
+            return new Response(JSON.stringify({ status: 'error', error: 'Ścieżka folderu jest nieprawidłowa.' }), {
+                status: 400,
+                headers: { 'Content-Type': 'application/json' }
+            });
+        }
 
         const filesRaw = await env.MAGAZYN_KV.get('files_db');
         const files = filesRaw ? JSON.parse(filesRaw) : [];
@@ -40,9 +53,20 @@ export async function onRequestPost(context) {
                 headers: { 'Content-Type': 'application/json' }
             });
         }
+        if (updateFolder && body.folder_path) {
+            const foldersRaw = await env.MAGAZYN_KV.get('folders_db');
+            const folders = foldersRaw ? JSON.parse(foldersRaw) : [];
+            if (!folders.includes(body.folder_path)) {
+                return new Response(JSON.stringify({ status: 'error', error: 'Folder docelowy nie istnieje.' }), {
+                    status: 404,
+                    headers: { 'Content-Type': 'application/json' }
+                });
+            }
+        }
 
         if (body.name !== undefined) file.name = name;
         if (body.description !== undefined) file.description = description;
+        if (updateFolder) file.folder_path = body.folder_path;
         if (updatePinned) {
             if (body.pinned) {
                 const pinnedCount = files.filter(item => item.pinned && item.id !== fileId).length;

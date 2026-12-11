@@ -69,6 +69,10 @@
                     <button type="submit">Wyślij komentarz</button>
                 </form>
 
+                <div class="comment-filter-bar" id="commentFilterBar">
+                    <span id="commentFilterLabel">Kliknij kafelek pliku, aby filtrować komentarze.</span>
+                    <button type="button" id="clearCommentFilter" hidden>Pokaż wszystkie</button>
+                </div>
                 <div class="global-comments-list" id="commentsList">
                     <p style="color: #666; font-style: italic; padding: 10px;">Ładowanie komentarzy...</p>
                 </div>
@@ -103,6 +107,21 @@
                         <option value="largest">Od największych</option>
                         <option value="name">Po nazwie</option>
                     </select>
+                    <div class="file-view-switch" role="group" aria-label="Sposób wyświetlania plików">
+                        <button type="button" class="active" id="gridViewButton" aria-pressed="true">Kafelki</button>
+                        <button type="button" id="listViewButton" aria-pressed="false">Lista</button>
+                    </div>
+                    <button type="button" id="downloadFolderZipButton">⬇️ Pobierz folder ZIP</button>
+                </div>
+                <div class="folder-zip-progress" id="folderZipProgress" role="status" aria-live="polite"></div>
+                <div class="bulk-actions" id="bulkActions" style="display: none;">
+                    <span id="bulkSelectedCount">Zaznacz pliki</span>
+                    <select id="bulkTargetFolder" aria-label="Folder docelowy">
+                        <option value="">Folder główny</option>
+                    </select>
+                    <button type="button" id="bulkMoveButton">Przenieś zaznaczone</button>
+                    <button type="button" id="bulkDeleteButton">Usuń zaznaczone</button>
+                    <button type="button" id="bulkClearButton">Odznacz</button>
                 </div>
 
                 <div class="files-grid" id="filesGrid">
@@ -114,6 +133,11 @@
             <div class="column-right">
                 <h2>📁 Foldery</h2>
                 <button type="button" class="btn-create-folder" id="createFolderButton" style="display: none;">➕ Dodaj folder</button>
+                <button type="button" class="btn-manage-shares" id="manageSharesButton" style="display: none;">🔗 Aktywne linki</button>
+                <section class="active-shares" id="activeSharesPanel" hidden>
+                    <p class="active-shares-note">Aktywne kody i daty ważności. Linki są przechowywane tylko w postaci skrótu, więc nie można ich ponownie wyświetlić.</p>
+                    <div id="activeSharesList"></div>
+                </section>
                 <div class="user-folders-list" id="userFoldersList"></div>
 
                 <h3 class="sidebar-subheading">Filtruj pliki</h3>
@@ -192,6 +216,8 @@
                 <input type="text" id="fileEditName" maxlength="120" required>
                 <label for="fileEditDescription">Opis:</label>
                 <textarea id="fileEditDescription" maxlength="500"></textarea>
+                <label for="fileEditFolder">Folder:</label>
+                <select id="fileEditFolder"></select>
                 <div class="file-edit-actions">
                     <button type="button" id="fileEditCancel">Anuluj</button>
                     <button type="submit" id="fileEditSubmit">Zapisz zmiany</button>

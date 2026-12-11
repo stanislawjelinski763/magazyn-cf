@@ -13,8 +13,12 @@ Lekki, bezdyskowy menedżer plików i panel komentarzy działający w oparciu o 
 * **⏳ Ochrona przed limitami Telegrama:** Przy wysyłaniu ponad 10 plików lub części aplikacja robi 4,5-sekundowe przerwy między kolejnymi wysyłkami.
 * **📁 Foldery i filtrowanie plików:** Tworzenie zagnieżdżonych folderów, podgląd lokalizacji, usuwanie folderów z zawartością (z ponownym potwierdzeniem hasła) oraz filtrowanie na *Obrazy*, *Wideo*, *Audio*, *Torrenty* i *Dokumenty*.
 * **🔗 Czasowe udostępnianie plików prywatnych:** Administrator może wygenerować link z jednorazowym kodem dostępu, ważny 1, 7, 30 lub 90 dni. Hasło administratora nie jest częścią linku.
+* **🧾 Zarządzanie linkami:** Administrator może sprawdzić aktywne linki do prywatnych plików i unieważnić je przed upływem terminu. Kody nie są przechowywane jawnie, więc panel nie wyświetla ponownie pełnych adresów.
 * **🔎 Wyszukiwanie i podgląd:** Filtrowanie po nazwie i opisie, sortowanie, podgląd zdjęć w Lightboxie oraz podgląd plików `.txt`, `.json` i `.md`.
 * **🗂️ Zarządzanie plikami:** Edycja nazw i opisów, przypinanie do trzech plików, oznaczanie plików jako prywatne oraz kopiowanie linków.
+* **📦 Operacje grupowe i archiwizacja:** Administrator może zaznaczyć wiele plików, przenieść je lub usunąć, a zawartość bieżącego folderu pobrać jako archiwum ZIP generowane w przeglądarce.
+* **📋 Widok i komentarze:** Przełączanie między kafelkami a zwartą listą oraz filtrowanie komentarzy przez kliknięcie kafelka pliku.
+* **📈 Postęp udostępnionych pobrań:** Strona udostępniania pokazuje procent i liczbę bajtów pobranych z pliku, również podczas pobierania kolejnych części.
 * **📊 Statystyki i komentarze:** Liczniki plików i rozmiarów, odnośniki z komentarzy prowadzące do plików oraz moderacja komentarzy dostępna dla administratora.
 * **💬 Panel komentarzy:** Możliwość dodawania wpisów w czasie rzeczywistym wraz z opcjonalnym przypisaniem komentarza do konkretnego pliku.
 
@@ -27,13 +31,15 @@ Lekki, bezdyskowy menedżer plików i panel komentarzy działający w oparciu o 
 ├── style.css                  # Ciemny motyw z animowanym tłem i responsywną siatką
 ├── script.js                  # Obsługa kolejki AJAX, Drag & Drop, komentarzy i filtrów
 ├── shared.html                # Strona pobierania udostępnionego pliku
-├── shared.js                  # Walidacja linku i pobieranie pliku lub jego części
+├── shared.js                  # Walidacja linku, pobieranie pliku/części i postęp transferu
 └── functions/
     └── api/
         ├── data.js            # GET: Pobieranie listy plików, folderów i komentarzy z KV
         ├── folders.js         # POST: Tworzenie folderów chronione hasłem administratora
         ├── delete-folder.js   # POST: Usuwanie folderu i zawartości po potwierdzeniu hasłem
+        ├── bulk-files.js      # POST: Grupowe przenoszenie lub usuwanie plików
         ├── create-share.js    # POST: Tworzenie czasowego linku dostępu do pliku prywatnego
+        ├── manage-shares.js   # POST: Lista i unieważnianie aktywnych linków udostępniania
         ├── shared-file.js     # GET: Walidacja kodu i pobranie metadanych udostępnionego pliku
         ├── update-file.js     # POST: Edycja metadanych, przypinanie i zmiana prywatności pliku
         ├── delete-comment.js  # POST: Usuwanie komentarza przez administratora
