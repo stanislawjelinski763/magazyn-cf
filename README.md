@@ -77,4 +77,4 @@ Lekki, bezdyskowy menedżer plików i panel komentarzy działający w oparciu o 
 
 ---
 
-Część kodu w tym projekcie powstała przy wsparciu narzędzi AI.
+Część kodu w tym projekcie powstała przy wsparciu narzędzi AI. Cloudflare pages to takie gówno a te darmowe hostingi wszystkie maja zjebanego cURL-a 😭😭😭.
