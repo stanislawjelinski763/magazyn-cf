@@ -16,6 +16,11 @@ function getMimeType(filename) {
     return types[ext] || 'application/octet-stream';
 }
 
+async function hashShareCode(code) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export async function onRequestGet(context) {
     const { request, params, env } = context;
     const fileUuid = params.id;
@@ -31,7 +36,17 @@ export async function onRequestGet(context) {
     }
     if (fileRecord.private) {
         const password = request.headers.get('X-Upload-Password');
-        if (password !== env.UPLOAD_PASSWORD) {
+        let isAuthorized = password === env.UPLOAD_PASSWORD;
+        const shareCode = url.searchParams.get('share');
+        if (!isAuthorized && shareCode) {
+            const sharesRaw = await env.MAGAZYN_KV.get('shares_db');
+            const shares = sharesRaw ? JSON.parse(sharesRaw) : {};
+            const tokenHash = await hashShareCode(shareCode);
+            isAuthorized = Array.isArray(shares[fileUuid]) && shares[fileUuid].some(share =>
+                share.tokenHash === tokenHash && Date.parse(share.expiresAt) > Date.now()
+            );
+        }
+        if (!isAuthorized) {
             return new Response('Plik dostępny tylko dla administratora', { status: 403 });
         }
     }
@@ -69,6 +84,7 @@ export async function onRequestGet(context) {
     headers.set('Content-Type', getMimeType(fileRecord.name));
     headers.set('Accept-Ranges', 'bytes');
     headers.set('Content-Disposition', `inline; filename="${encodeURIComponent(fileRecord.name)}"`);
+    if (fileRecord.private) headers.set('Cache-Control', 'private, no-store');
 
     return new Response(fileResponse.body, {
         status: fileResponse.status,

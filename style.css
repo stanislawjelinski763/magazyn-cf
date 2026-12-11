@@ -581,6 +581,125 @@ header p {
     font-size: 13px;
 }
 
+.share-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1400;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.9);
+    box-sizing: border-box;
+}
+
+.share-dialog-overlay[hidden] {
+    display: none;
+}
+
+.share-dialog {
+    width: 100%;
+    max-width: 460px;
+    padding: 22px;
+    background: #111111;
+    border: 2px solid #ff0000;
+    box-sizing: border-box;
+}
+
+.share-dialog h2 {
+    margin: 0 0 10px;
+    color: #ff5555;
+}
+
+.share-dialog p,
+.share-dialog label {
+    display: block;
+    margin: 8px 0;
+    color: #cccccc;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.share-dialog select,
+.share-dialog input {
+    width: 100%;
+    margin: 6px 0 12px;
+    padding: 10px;
+    background: #000000;
+    border: 1px solid #555555;
+    color: #ffffff;
+    box-sizing: border-box;
+}
+
+.share-dialog button {
+    padding: 10px 12px;
+    border: 1px solid #ff0000;
+    background: #990000;
+    color: #ffffff;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.share-dialog button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+.share-dialog-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.share-dialog-actions button {
+    flex: 1;
+}
+
+.share-dialog-close {
+    width: 100%;
+    margin-top: 12px;
+    background: #111111 !important;
+}
+
+#shareDialogMessage {
+    min-height: 18px;
+    margin-top: 10px;
+    color: #ffaaaa;
+    font-size: 12px;
+}
+
+.shared-file-page {
+    width: min(600px, 100%);
+    margin: 10vh auto;
+    padding: 28px;
+    background: #111111;
+    border: 2px solid #ff0000;
+    box-sizing: border-box;
+}
+
+.shared-file-page h1,
+.shared-file-page h2 {
+    color: #ff4444;
+}
+
+.shared-file-page p {
+    color: #cccccc;
+    overflow-wrap: anywhere;
+}
+
+.shared-file-page button {
+    width: 100%;
+    padding: 12px;
+    background: #cc0000;
+    border: 1px solid #ff4444;
+    color: #ffffff;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.shared-file-page button:disabled {
+    opacity: 0.7;
+    cursor: wait;
+}
+
 .preview-overlay {
     position: fixed;
     inset: 0;

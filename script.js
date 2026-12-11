@@ -55,6 +55,16 @@ const privateMediaClose = document.getElementById('privateMediaClose');
 const privateVideo = document.getElementById('privateVideo');
 const privateAudio = document.getElementById('privateAudio');
 const privateMediaError = document.getElementById('privateMediaError');
+const shareDialog = document.getElementById('shareDialog');
+const shareFileName = document.getElementById('shareFileName');
+const shareExpiry = document.getElementById('shareExpiry');
+const createShareLinkButton = document.getElementById('createShareLinkButton');
+const shareLinkResult = document.getElementById('shareLinkResult');
+const shareLinkInput = document.getElementById('shareLinkInput');
+const copyShareLinkButton = document.getElementById('copyShareLinkButton');
+const openShareLinkButton = document.getElementById('openShareLinkButton');
+const shareDialogMessage = document.getElementById('shareDialogMessage');
+const closeShareDialogButton = document.getElementById('closeShareDialogButton');
 const loading = document.getElementById('loadingOverlay');
 const loadingText = document.getElementById('loadingText');
 const uploadProgressWrapper = document.getElementById('uploadProgressWrapper');
@@ -76,6 +86,7 @@ let fileSortMode = 'newest';
 let lightboxImages = [];
 let lightboxIndex = 0;
 let pendingEditFileId = '';
+let pendingShareFileId = '';
 
 // Zarządzanie trybem (admin / gość)
 function enterApp(mode) {
@@ -282,7 +293,9 @@ filesGrid.addEventListener('click', (event) => {
 
     const copyButton = event.target.closest('.btn-copy-link');
     if (copyButton) {
-        copyFileLink(copyButton.dataset.fileId, copyButton);
+        const file = storedFiles.find(item => item.id === copyButton.dataset.fileId);
+        if (file?.private) openShareDialog(file);
+        else copyFileLink(copyButton.dataset.fileId, copyButton);
         return;
     }
 
@@ -527,6 +540,78 @@ async function copyFileLink(fileId, button) {
         showCopyTooltip(button, 'Skopiowano!');
     }
 }
+
+function openShareDialog(file) {
+    pendingShareFileId = file.id;
+    shareFileName.innerText = file.name;
+    shareExpiry.value = '7';
+    shareLinkInput.value = '';
+    shareLinkResult.hidden = true;
+    shareDialogMessage.innerText = '';
+    shareDialog.hidden = false;
+}
+
+function closeShareDialog() {
+    shareDialog.hidden = true;
+    pendingShareFileId = '';
+    shareLinkInput.value = '';
+    shareDialogMessage.innerText = '';
+}
+
+closeShareDialogButton.addEventListener('click', closeShareDialog);
+shareDialog.addEventListener('click', event => {
+    if (event.target === shareDialog) closeShareDialog();
+});
+
+createShareLinkButton.addEventListener('click', async () => {
+    const password = sessionStorage.getItem('upload_pass') || '';
+    if (!password || !pendingShareFileId) {
+        shareDialogMessage.innerText = 'Zaloguj się ponownie jako administrator.';
+        return;
+    }
+
+    createShareLinkButton.disabled = true;
+    shareDialogMessage.innerText = 'Tworzę link...';
+    try {
+        const res = await fetch('/api/create-share', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                id: pendingShareFileId,
+                password,
+                expiresInDays: Number(shareExpiry.value)
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || data.status !== 'success') {
+            shareDialogMessage.innerText = data.error || 'Nie udało się utworzyć linku.';
+            return;
+        }
+
+        shareLinkInput.value = data.url;
+        shareLinkResult.hidden = false;
+        shareDialogMessage.innerText = `Link ważny do ${new Date(data.expiresAt).toLocaleString('pl-PL')}.`;
+    } catch (err) {
+        shareDialogMessage.innerText = 'Błąd połączenia podczas tworzenia linku.';
+    } finally {
+        createShareLinkButton.disabled = false;
+    }
+});
+
+copyShareLinkButton.addEventListener('click', async () => {
+    try {
+        await navigator.clipboard.writeText(shareLinkInput.value);
+        shareDialogMessage.innerText = 'Link skopiowany.';
+    } catch (err) {
+        shareLinkInput.select();
+        document.execCommand('copy');
+        shareDialogMessage.innerText = 'Link skopiowany.';
+    }
+});
+
+openShareLinkButton.addEventListener('click', () => {
+    window.open(shareLinkInput.value, '_blank', 'noopener,noreferrer');
+});
 
 async function downloadPrivateFile(fileId, fileName) {
     try {

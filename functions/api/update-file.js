@@ -57,7 +57,13 @@ export async function onRequestPost(context) {
                 file.pinned = false;
             }
         }
-        if (updatePrivate) file.private = body.private;
+        if (updatePrivate && file.private !== body.private) {
+            file.private = body.private;
+            const sharesRaw = await env.MAGAZYN_KV.get('shares_db');
+            const shares = sharesRaw ? JSON.parse(sharesRaw) : {};
+            delete shares[fileId];
+            await env.MAGAZYN_KV.put('shares_db', JSON.stringify(shares));
+        }
         await env.MAGAZYN_KV.put('files_db', JSON.stringify(files));
 
         return new Response(JSON.stringify({ status: 'success' }), {

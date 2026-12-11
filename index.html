@@ -210,6 +210,31 @@
         </div>
     </div>
 
-    <script src="script.js?v=9"></script>
+    <div class="share-dialog-overlay" id="shareDialog" hidden>
+        <div class="share-dialog" role="dialog" aria-modal="true" aria-labelledby="shareDialogTitle">
+            <h2 id="shareDialogTitle">Udostępnij prywatny plik</h2>
+            <p id="shareFileName"></p>
+            <label for="shareExpiry">Link będzie aktywny przez:</label>
+            <select id="shareExpiry">
+                <option value="1">1 dzień</option>
+                <option value="7" selected>7 dni</option>
+                <option value="30">30 dni</option>
+                <option value="90">90 dni</option>
+            </select>
+            <button type="button" id="createShareLinkButton">Utwórz link</button>
+            <div id="shareLinkResult" hidden>
+                <label for="shareLinkInput">Link dostępu:</label>
+                <input type="text" id="shareLinkInput" readonly>
+                <div class="share-dialog-actions">
+                    <button type="button" id="copyShareLinkButton">Kopiuj link</button>
+                    <button type="button" id="openShareLinkButton">Otwórz adres</button>
+                </div>
+            </div>
+            <div id="shareDialogMessage" role="status" aria-live="polite"></div>
+            <button type="button" class="share-dialog-close" id="closeShareDialogButton">Zamknij</button>
+        </div>
+    </div>
+
+    <script src="script.js?v=10"></script>
 </body>
 </html>

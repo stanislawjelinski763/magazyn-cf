@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>Udostępniony plik — Magazyn</title>
+    <link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+    <main class="shared-file-page">
+        <h1>🔗 Udostępniony plik</h1>
+        <p id="sharedFileStatus">Sprawdzam dostęp do pliku...</p>
+        <section id="sharedFileDetails" hidden>
+            <h2 id="sharedFileName"></h2>
+            <p id="sharedFileSize"></p>
+            <p id="sharedFileExpiry"></p>
+            <button type="button" id="sharedFileDownload">⬇️ Pobierz plik</button>
+            <p id="sharedFileProgress" role="status" aria-live="polite"></p>
+        </section>
+    </main>
+    <script src="shared.js?v=1"></script>
+</body>
+</html>
