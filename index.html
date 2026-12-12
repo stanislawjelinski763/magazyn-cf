@@ -35,7 +35,7 @@
                 <div class="upload-progress-fill" id="uploadProgressFill"></div>
             </div>
             <span id="uploadProgressPercent">0%</span>
-            <span id="uploadDelayNotice" class="upload-delay-notice" style="display: none;">Przy ponad 10 plikach lub częściach wysyłanie może potrwać dłużej z powodu limitów Telegrama — między wysyłkami robimy 4,5 s przerwy.</span>
+            <span id="uploadDelayNotice" class="upload-delay-notice" style="display: none;">Przy ponad 10 plikach lub częściach robimy przerwy: 1,5 s przed 11. wysyłką, potem +0,2 s za każdą kolejną, maksymalnie 3,2 s.</span>
         </div>
     </div>
 
@@ -202,12 +202,14 @@
         </div>
         <button type="button" class="preview-nav preview-next" id="lightboxNext" aria-label="Następne zdjęcie">›</button>
         <div class="preview-caption" id="lightboxCaption"></div>
+        <button type="button" class="preview-open-new" id="lightboxOpenNew">↗ Otwórz plik w nowej karcie</button>
     </div>
 
     <div class="text-preview-overlay" id="textPreviewOverlay" hidden>
         <div class="text-preview-box" role="dialog" aria-modal="true" aria-labelledby="textPreviewTitle">
             <div class="text-preview-header">
                 <h2 id="textPreviewTitle">Podgląd pliku</h2>
+                <button type="button" id="textPreviewOpenNew">↗ Otwórz w nowej karcie</button>
                 <button type="button" id="textPreviewClose" aria-label="Zamknij podgląd">×</button>
             </div>
             <pre id="textPreviewContent">Ładowanie...</pre>
@@ -236,6 +238,7 @@
     <div class="private-media-overlay" id="privateMediaOverlay" hidden>
         <div class="private-media-box" role="dialog" aria-modal="true">
             <button type="button" id="privateMediaClose" aria-label="Zamknij podgląd">×</button>
+            <button type="button" id="privateMediaOpenNew">↗ Otwórz plik w nowej karcie</button>
             <video id="privateVideo" controls playsinline hidden></video>
             <audio id="privateAudio" controls hidden></audio>
             <div id="privateMediaError" role="status"></div>

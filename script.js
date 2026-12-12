@@ -55,10 +55,12 @@ const lightboxCaption = document.getElementById('lightboxCaption');
 const lightboxClose = document.getElementById('lightboxClose');
 const lightboxPrev = document.getElementById('lightboxPrev');
 const lightboxNext = document.getElementById('lightboxNext');
+const lightboxOpenNewButton = document.getElementById('lightboxOpenNew');
 const textPreviewOverlay = document.getElementById('textPreviewOverlay');
 const textPreviewTitle = document.getElementById('textPreviewTitle');
 const textPreviewContent = document.getElementById('textPreviewContent');
 const textPreviewClose = document.getElementById('textPreviewClose');
+const textPreviewOpenNewButton = document.getElementById('textPreviewOpenNew');
 const fileEditDialog = document.getElementById('fileEditDialog');
 const fileEditForm = document.getElementById('fileEditForm');
 const fileEditName = document.getElementById('fileEditName');
@@ -69,6 +71,7 @@ const fileEditCancel = document.getElementById('fileEditCancel');
 const fileEditSubmit = document.getElementById('fileEditSubmit');
 const privateMediaOverlay = document.getElementById('privateMediaOverlay');
 const privateMediaClose = document.getElementById('privateMediaClose');
+const privateMediaOpenNewButton = document.getElementById('privateMediaOpenNew');
 const privateVideo = document.getElementById('privateVideo');
 const privateAudio = document.getElementById('privateAudio');
 const privateMediaError = document.getElementById('privateMediaError');
@@ -91,7 +94,9 @@ const uploadDelayNotice = document.getElementById('uploadDelayNotice');
 const alertContainer = document.getElementById('alertContainer');
 
 const CHUNK_SIZE = 19 * 1024 * 1024;
-const TELEGRAM_UPLOAD_COOLDOWN_MS = 4500;
+const TELEGRAM_UPLOAD_COOLDOWN_START_MS = 1500;
+const TELEGRAM_UPLOAD_COOLDOWN_INCREMENT_MS = 200;
+const TELEGRAM_UPLOAD_COOLDOWN_MAX_MS = 3200;
 let currentCategory = 'all';
 let currentFolderPath = '';
 let storedFiles = [];
@@ -107,6 +112,8 @@ const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 let lightboxImages = [];
 let lightboxIndex = 0;
 let lightboxRequestId = 0;
+let currentTextPreviewFileId = '';
+let currentMediaPreviewFileId = '';
 let pendingEditFileId = '';
 let pendingShareFileId = '';
 const selectedFileIds = new Set();
@@ -577,7 +584,14 @@ filesGrid.addEventListener('click', (event) => {
     const privateMediaButton = event.target.closest('.private-media-button');
     if (privateMediaButton) {
         const file = storedFiles.find(item => item.id === privateMediaButton.dataset.fileId);
-        if (file) openPrivateMedia(file);
+        if (file) openMediaPreview(file);
+        return;
+    }
+
+    const mediaPreviewButton = event.target.closest('.media-preview-button');
+    if (mediaPreviewButton) {
+        const file = storedFiles.find(item => item.id === mediaPreviewButton.dataset.fileId);
+        if (file) openMediaPreview(file);
         return;
     }
 
@@ -742,6 +756,11 @@ async function loadLightboxImage(file) {
     }
 }
 
+lightboxOpenNewButton.addEventListener('click', () => {
+    const file = lightboxImages[lightboxIndex];
+    if (file) openFileInNewWindow(file.id);
+});
+
 function closeLightbox() {
     lightboxRequestId++;
     lightboxOverlay.hidden = true;
@@ -754,7 +773,39 @@ function closeLightbox() {
     }
 }
 
-async function openPrivateMedia(file) {
+function openFileInNewWindow(fileId) {
+    const file = storedFiles.find(item => item.id === fileId);
+    if (!file) return;
+
+    const popup = window.open('about:blank', '_blank');
+    if (!popup) {
+        showAlert('⚠️ Zezwól stronie na otwieranie nowych kart i spróbuj ponownie.', true);
+        return;
+    }
+    popup.opener = null;
+
+    if (!file.private) {
+        popup.location.href = getFileProxyUrl(file.id);
+        return;
+    }
+
+    fetchFile(file.id).then(async response => {
+        if (!response.ok) throw new Error('Nie udało się otworzyć pliku.');
+        const objectUrl = URL.createObjectURL(await response.blob());
+        popup.location.href = objectUrl;
+        const releaseWhenClosed = setInterval(() => {
+            if (!popup.closed) return;
+            clearInterval(releaseWhenClosed);
+            URL.revokeObjectURL(objectUrl);
+        }, 1000);
+    }).catch(err => {
+        popup.close();
+        showAlert(`⚠️ ${err.message}`, true);
+    });
+}
+
+async function openMediaPreview(file) {
+    currentMediaPreviewFileId = file.id;
     privateMediaOverlay.hidden = false;
     privateMediaError.innerText = 'Ładowanie...';
     privateVideo.hidden = true;
@@ -793,6 +844,9 @@ function closePrivateMedia() {
 }
 
 privateMediaClose.addEventListener('click', closePrivateMedia);
+privateMediaOpenNewButton.addEventListener('click', () => {
+    if (currentMediaPreviewFileId) openFileInNewWindow(currentMediaPreviewFileId);
+});
 privateMediaOverlay.addEventListener('click', event => {
     if (event.target === privateMediaOverlay) closePrivateMedia();
 });
@@ -1036,6 +1090,7 @@ lightboxOverlay.addEventListener('click', event => {
     if (event.target === lightboxOverlay || event.target.classList.contains('preview-stage')) closeLightbox();
 });
 async function openTextPreview(fileId, fileName) {
+    currentTextPreviewFileId = fileId;
     textPreviewTitle.innerText = fileName;
     textPreviewContent.textContent = 'Ładowanie...';
     textPreviewOverlay.hidden = false;
@@ -1051,6 +1106,10 @@ async function openTextPreview(fileId, fileName) {
         textPreviewContent.textContent = err.message;
     }
 }
+
+textPreviewOpenNewButton.addEventListener('click', () => {
+    if (currentTextPreviewFileId) openFileInNewWindow(currentTextPreviewFileId);
+});
 
 textPreviewClose.addEventListener('click', () => {
     textPreviewOverlay.hidden = true;
@@ -1342,12 +1401,12 @@ function renderFiles(files) {
                     : `<button type="button" class="image-preview-button" data-file-id="${escapeHtml(file.id)}" aria-label="Powiększ ${escapeHtml(file.name)}"><img src="${proxyUrl}" class="preview-thumb" alt="${escapeHtml(file.name)}" loading="lazy"></button>`;
             } else if (['mp4', 'webm', 'ogg', 'mov'].includes(ext)) {
                 previewHtml = file.private
-                    ? `<button type="button" class="private-media-button" data-file-id="${escapeHtml(file.id)}">🔒 Odtwórz jako administrator</button>`
-                    : `<video src="${proxyUrl}" controls playsinline preload="metadata" class="preview-thumb"></video>`;
+                    ? `<button type="button" class="private-media-button" data-file-id="${escapeHtml(file.id)}">🔒 Podgląd administratora</button>`
+                    : `<div class="media-preview-content"><video src="${proxyUrl}" controls playsinline preload="metadata" class="preview-thumb"></video><button type="button" class="media-preview-button" data-file-id="${escapeHtml(file.id)}">⛶ Podgląd w oknie</button></div>`;
             } else if (['mp3', 'wav'].includes(ext)) {
                 previewHtml = file.private
-                    ? `<button type="button" class="private-media-button" data-file-id="${escapeHtml(file.id)}">🔒 Odtwórz jako administrator</button>`
-                    : `<audio src="${proxyUrl}" controls style="width: 90%; height: 30px;"></audio>`;
+                    ? `<button type="button" class="private-media-button" data-file-id="${escapeHtml(file.id)}">🔒 Podgląd administratora</button>`
+                    : `<div class="media-preview-content"><audio src="${proxyUrl}" controls></audio><button type="button" class="media-preview-button" data-file-id="${escapeHtml(file.id)}">⛶ Podgląd w oknie</button></div>`;
             } else if (['txt', 'json', 'md'].includes(ext)) {
                 previewHtml = `<button type="button" class="text-preview-button" data-file-id="${escapeHtml(file.id)}" data-file-name="${escapeHtml(file.name)}"><span>📄</span><small>${escapeHtml(ext.toUpperCase())} FILE</small></button>`;
             }
@@ -1617,8 +1676,9 @@ async function uploadFilesQueue(fileList) {
         let fileFailed = false;
 
         for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
-            if (needsTelegramCooldown && attemptedParts > 0) {
-                await waitForTelegramCooldown();
+            if (needsTelegramCooldown && attemptedParts >= 10) {
+                const cooldown = getTelegramCooldownMs(attemptedParts);
+                await waitForTelegramCooldown(cooldown, attemptedParts + 1);
             }
             attemptedParts++;
 
@@ -1684,8 +1744,16 @@ async function uploadFilesQueue(fileList) {
     }
 }
 
-function waitForTelegramCooldown() {
-    const endTime = Date.now() + TELEGRAM_UPLOAD_COOLDOWN_MS;
+function getTelegramCooldownMs(completedUploads) {
+    return Math.min(
+        TELEGRAM_UPLOAD_COOLDOWN_START_MS +
+            Math.max(0, completedUploads - 10) * TELEGRAM_UPLOAD_COOLDOWN_INCREMENT_MS,
+        TELEGRAM_UPLOAD_COOLDOWN_MAX_MS
+    );
+}
+
+function waitForTelegramCooldown(cooldownMs, nextUploadNumber) {
+    const endTime = Date.now() + cooldownMs;
     return new Promise(resolve => {
         const updateCountdown = () => {
             const remainingMs = endTime - Date.now();
@@ -1693,7 +1761,7 @@ function waitForTelegramCooldown() {
                 resolve();
                 return;
             }
-            loadingText.innerText = `Przerwa dla limitu Telegrama — następna wysyłka za ${(remainingMs / 1000).toFixed(1)} s...`;
+            loadingText.innerText = `Przerwa dla limitu Telegrama — wysyłka ${nextUploadNumber} za ${(remainingMs / 1000).toFixed(1)} s...`;
             setTimeout(updateCountdown, Math.min(200, remainingMs));
         };
         updateCountdown();

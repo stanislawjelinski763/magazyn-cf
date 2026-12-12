@@ -10,7 +10,8 @@ Lekki, bezdyskowy menedżer plików i panel komentarzy działający w oparciu o 
 * **🔐 Zabezpieczony upload:** Wysyłanie plików jest chronione hasłem (`UPLOAD_PASSWORD`) weryfikowanym po stronie funkcji serwerowej.
 * **🛡️ Bezpieczne proxy pobierania (`/api/file/[id]`):** Token bota Telegrama (`TELEGRAM_TOKEN`) pozostaje całkowicie ukryty w zmiennych środowiskowych Cloudflare i nigdy nie wycieka do kodu strony.
 * **⚡ Kolejka AJAX (Multi-Upload):** Możliwość wybrania przyciskiem lub przeciągnięcia wielu plików do wybranego folderu z podglądem postępu na żywo.
-* **⏳ Ochrona przed limitami Telegrama:** Przy wysyłaniu ponad 10 plików lub części aplikacja robi 4,5-sekundowe przerwy między kolejnymi wysyłkami.
+* **⏳ Ochrona przed limitami Telegrama:** Po 10. pliku lub części kolejka robi przerwę 1,5 s, zwiększaną o 0,2 s przy każdej kolejnej wysyłce, maksymalnie do 3,2 s.
+* **🖼️ Podgląd multimediów:** Dostępne pliki można otwierać w oknie podglądu; z okna można też przejść do pliku w nowej karcie. Pliki prywatne pozostają dostępne tylko administratorowi.
 * **📁 Foldery i filtrowanie plików:** Tworzenie zagnieżdżonych folderów, podgląd lokalizacji, usuwanie folderów z zawartością (z ponownym potwierdzeniem hasła) oraz filtrowanie na *Obrazy*, *Wideo*, *Audio*, *Torrenty* i *Dokumenty*.
 * **🔗 Czasowe udostępnianie plików prywatnych:** Administrator może wygenerować link z jednorazowym kodem dostępu, ważny 1, 7, 30 lub 90 dni. Hasło administratora nie jest częścią linku.
 * **🧾 Zarządzanie linkami:** Administrator może sprawdzić aktywne linki do prywatnych plików i unieważnić je przed upływem terminu. Kody nie są przechowywane jawnie, więc panel nie wyświetla ponownie pełnych adresów.
