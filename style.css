@@ -381,6 +381,22 @@ header p {
     cursor: pointer;
 }
 
+.bulk-private-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #dddddd;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.bulk-private-toggle input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: #ff0000;
+}
+
 .bulk-actions button:hover:not(:disabled) {
     border-color: #ff0000;
 }

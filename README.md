@@ -17,7 +17,7 @@ Lekki, bezdyskowy menedżer plików i panel komentarzy działający w oparciu o 
 * **🧾 Zarządzanie linkami:** Administrator może sprawdzić aktywne linki do prywatnych plików i unieważnić je przed upływem terminu. Kody nie są przechowywane jawnie, więc panel nie wyświetla ponownie pełnych adresów.
 * **🔎 Wyszukiwanie i podgląd:** Filtrowanie po nazwie i opisie, sortowanie, podgląd zdjęć w Lightboxie oraz podgląd plików `.txt`, `.json` i `.md`.
 * **🗂️ Zarządzanie plikami:** Edycja nazw i opisów, przypinanie do trzech plików, oznaczanie plików jako prywatne oraz kopiowanie linków.
-* **📦 Operacje grupowe i archiwizacja:** Administrator może zaznaczyć wiele plików, przenieść je lub usunąć, a zawartość bieżącego folderu pobrać jako archiwum ZIP generowane w przeglądarce.
+* **📦 Operacje grupowe i archiwizacja:** Administrator może zaznaczyć wiele plików, przenieść je, usunąć lub zmienić ich widoczność (tylko administrator / publiczna), a zawartość bieżącego folderu pobrać jako archiwum ZIP generowane w przeglądarce.
 * **📋 Widok i komentarze:** Przełączanie między kafelkami a zwartą listą oraz filtrowanie komentarzy przez kliknięcie kafelka pliku.
 * **📈 Postęp udostępnionych pobrań:** Strona udostępniania pokazuje procent i liczbę bajtów pobranych z pliku, również podczas pobierania kolejnych części.
 * **📊 Statystyki i komentarze:** Liczniki plików i rozmiarów, odnośniki z komentarzy prowadzące do plików oraz moderacja komentarzy dostępna dla administratora.

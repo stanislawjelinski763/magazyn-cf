@@ -44,6 +44,8 @@ const bulkActions = document.getElementById('bulkActions');
 const bulkSelectedCount = document.getElementById('bulkSelectedCount');
 const bulkTargetFolder = document.getElementById('bulkTargetFolder');
 const bulkMoveButton = document.getElementById('bulkMoveButton');
+const bulkPrivateOnlyAdmins = document.getElementById('bulkPrivateOnlyAdmins');
+const bulkPrivacyButton = document.getElementById('bulkPrivacyButton');
 const bulkDeleteButton = document.getElementById('bulkDeleteButton');
 const bulkClearButton = document.getElementById('bulkClearButton');
 const privateUploadInput = document.getElementById('privateUploadInput');
@@ -637,6 +639,7 @@ bulkClearButton.addEventListener('click', () => {
 });
 
 bulkMoveButton.addEventListener('click', () => runBulkFileAction('move'));
+bulkPrivacyButton.addEventListener('click', () => runBulkFileAction('privacy'));
 bulkDeleteButton.addEventListener('click', () => runBulkFileAction('delete'));
 
 async function runBulkFileAction(action) {
@@ -649,8 +652,10 @@ async function runBulkFileAction(action) {
     }
 
     if (action === 'delete' && !confirm(`Czy na pewno trwale usunąć ${formatFileCount(ids.length)}?`)) return;
-    bulkMoveButton.disabled = true;
-    bulkDeleteButton.disabled = true;
+    [bulkMoveButton, bulkPrivacyButton, bulkDeleteButton].forEach(button => {
+        button.disabled = true;
+    });
+    bulkPrivateOnlyAdmins.disabled = true;
     try {
         const res = await fetch('/api/bulk-files', {
             method: 'POST',
@@ -659,6 +664,7 @@ async function runBulkFileAction(action) {
                 action,
                 ids,
                 folderPath: bulkTargetFolder.value,
+                private: bulkPrivateOnlyAdmins.checked,
                 password
             })
         });
@@ -669,15 +675,20 @@ async function runBulkFileAction(action) {
         }
 
         selectedFileIds.clear();
-        showAlert(action === 'move'
+        const successMessage = action === 'move'
             ? `📁 Przeniesiono ${formatFileCount(data.affectedCount)}.`
-            : `🗑️ Usunięto ${formatFileCount(data.affectedCount)}.`, false);
+            : action === 'privacy'
+                ? data.changedCount
+                    ? `🔒 Zmieniono widoczność dla ${formatFileCount(data.changedCount)}: ${bulkPrivateOnlyAdmins.checked ? 'tylko administrator' : 'publiczna'}.`
+                    : `Widoczność zaznaczonych plików jest już ustawiona poprawnie.`
+                : `🗑️ Usunięto ${formatFileCount(data.affectedCount)}.`;
+        showAlert(successMessage, false);
         await loadData();
     } catch (err) {
         showAlert('⚠️ Błąd połączenia podczas operacji grupowej.', true);
     } finally {
-        bulkMoveButton.disabled = false;
-        bulkDeleteButton.disabled = false;
+        bulkPrivateOnlyAdmins.disabled = false;
+        updateBulkActions();
     }
 }
 
@@ -1342,6 +1353,7 @@ function updateBulkActions() {
     const count = selectedFileIds.size;
     bulkSelectedCount.innerText = count ? `Zaznaczono: ${formatFileCount(count)}` : 'Zaznacz pliki';
     bulkMoveButton.disabled = count === 0;
+    bulkPrivacyButton.disabled = count === 0;
     bulkDeleteButton.disabled = count === 0;
     bulkClearButton.disabled = count === 0;
 }

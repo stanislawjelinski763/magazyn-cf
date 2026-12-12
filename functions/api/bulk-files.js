@@ -28,8 +28,11 @@ export async function onRequestPost(context) {
         if (ids.length === 0 || ids.length > 100 || ids.some(id => typeof id !== 'string' || !id)) {
             return jsonResponse({ status: 'error', error: 'Zaznacz od 1 do 100 plików.' }, 400);
         }
-        if (!['move', 'delete'].includes(action)) {
+        if (!['move', 'delete', 'privacy'].includes(action)) {
             return jsonResponse({ status: 'error', error: 'Nieprawidłowa operacja.' }, 400);
+        }
+        if (action === 'privacy' && typeof body.private !== 'boolean') {
+            return jsonResponse({ status: 'error', error: 'Nie wskazano widoczności plików.' }, 400);
         }
 
         const filesRaw = await env.MAGAZYN_KV.get('files_db');
@@ -39,6 +42,7 @@ export async function onRequestPost(context) {
             return jsonResponse({ status: 'error', error: 'Co najmniej jednego pliku nie ma już w magazynie.' }, 404);
         }
 
+        let changedCount;
         if (action === 'move') {
             const folderPath = body.folderPath;
             if (!isValidFolderPath(folderPath)) {
@@ -54,7 +58,7 @@ export async function onRequestPost(context) {
 
             for (const file of selectedFiles) file.folder_path = folderPath;
             await env.MAGAZYN_KV.put('files_db', JSON.stringify(files));
-        } else {
+        } else if (action === 'delete') {
             const apiBase = 'https://' + 'api.telegram.org/bot' + env.TELEGRAM_TOKEN;
             for (const file of selectedFiles) {
                 if (!Array.isArray(file.tg_message_ids)) continue;
@@ -70,9 +74,29 @@ export async function onRequestPost(context) {
 
             const remainingFiles = files.filter(file => !ids.includes(file.id));
             await env.MAGAZYN_KV.put('files_db', JSON.stringify(remainingFiles));
+        } else {
+            const changedFileIds = [];
+            for (const file of selectedFiles) {
+                if (Boolean(file.private) === body.private) continue;
+                file.private = body.private;
+                changedFileIds.push(file.id);
+            }
+            changedCount = changedFileIds.length;
+
+            if (changedFileIds.length) {
+                const sharesRaw = await env.MAGAZYN_KV.get('shares_db');
+                const shares = sharesRaw ? JSON.parse(sharesRaw) : {};
+                for (const fileId of changedFileIds) delete shares[fileId];
+                await env.MAGAZYN_KV.put('shares_db', JSON.stringify(shares));
+                await env.MAGAZYN_KV.put('files_db', JSON.stringify(files));
+            }
         }
 
-        return jsonResponse({ status: 'success', affectedCount: selectedFiles.length });
+        return jsonResponse({
+            status: 'success',
+            affectedCount: selectedFiles.length,
+            ...(action === 'privacy' ? { changedCount } : {})
+        });
     } catch (err) {
         return jsonResponse({ status: 'error', error: err.message }, 500);
     }
