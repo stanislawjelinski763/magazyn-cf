@@ -60,7 +60,8 @@ const lightboxNext = document.getElementById('lightboxNext');
 const lightboxOpenNewButton = document.getElementById('lightboxOpenNew');
 const textPreviewOverlay = document.getElementById('textPreviewOverlay');
 const textPreviewTitle = document.getElementById('textPreviewTitle');
-const textPreviewContent = document.getElementById('textPreviewContent');
+const textPreviewToolbar = document.getElementById('textPreviewToolbar');
+const textPreviewBody = document.getElementById('textPreviewBody');
 const textPreviewClose = document.getElementById('textPreviewClose');
 const textPreviewOpenNewButton = document.getElementById('textPreviewOpenNew');
 const fileEditDialog = document.getElementById('fileEditDialog');
@@ -115,6 +116,8 @@ let lightboxImages = [];
 let lightboxIndex = 0;
 let lightboxRequestId = 0;
 let currentTextPreviewFileId = '';
+let currentTextPreviewCleanup = null;
+let textPreviewRequestId = 0;
 let currentMediaPreviewFileId = '';
 let pendingEditFileId = '';
 let pendingShareFileId = '';
@@ -630,6 +633,14 @@ filesGrid.addEventListener('change', event => {
     updateBulkActions();
 });
 
+filesGrid.addEventListener('play', event => {
+    const video = event.target;
+    if (!(video instanceof HTMLVideoElement) || video.dataset.subtitleChecked) return;
+    video.dataset.subtitleChecked = 'true';
+    const file = storedFiles.find(item => item.id === video.dataset.fileId);
+    if (file) attachMatchingSubtitleTrack(video, file);
+}, true);
+
 bulkClearButton.addEventListener('click', () => {
     selectedFileIds.clear();
     filesGrid.querySelectorAll('.file-select-checkbox').forEach(checkbox => {
@@ -837,9 +848,62 @@ async function openMediaPreview(file) {
         player.src = objectUrl;
         player.dataset.objectUrl = objectUrl;
         player.hidden = false;
+        if (player === privateVideo) {
+            attachMatchingSubtitleTrack(player, file);
+        }
     } catch (err) {
         privateMediaError.innerText = err.message;
     }
+}
+
+function getBaseFileName(name) {
+    const str = String(name || '');
+    const dot = str.lastIndexOf('.');
+    return (dot > 0 ? str.slice(0, dot) : str).toLocaleLowerCase('pl');
+}
+
+function findMatchingSubtitleFile(videoFile) {
+    const targetBase = getBaseFileName(videoFile.name);
+    const targetFolder = videoFile.folder_path || '';
+    const candidates = storedFiles.filter(item =>
+        !isChunkedFile(item) &&
+        (item.folder_path || '') === targetFolder &&
+        getBaseFileName(item.name) === targetBase &&
+        /\.(vtt|srt)$/i.test(item.name)
+    );
+    return candidates.find(item => /\.vtt$/i.test(item.name)) || candidates[0] || null;
+}
+
+async function attachMatchingSubtitleTrack(videoEl, videoFile) {
+    videoEl.querySelectorAll('track').forEach(track => track.remove());
+    if (videoEl.dataset.subtitleUrl) {
+        URL.revokeObjectURL(videoEl.dataset.subtitleUrl);
+        delete videoEl.dataset.subtitleUrl;
+    }
+
+    const subtitleFile = findMatchingSubtitleFile(videoFile);
+    if (!subtitleFile) return;
+
+    try {
+        const res = await fetchFile(subtitleFile.id);
+        if (!res.ok) return;
+        let text = await res.text();
+        if (/\.srt$/i.test(subtitleFile.name) && window.MagazynPreviewers) {
+            text = window.MagazynPreviewers.srtToVtt(text);
+        }
+        const vttUrl = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
+        videoEl.dataset.subtitleUrl = vttUrl;
+        const track = document.createElement('track');
+        track.kind = 'subtitles';
+        track.label = `Napisy (${subtitleFile.name})`;
+        track.srclang = 'pl';
+        track.src = vttUrl;
+        track.default = true;
+        videoEl.append(track);
+        if (videoEl.textTracks && videoEl.textTracks[0]) {
+            videoEl.textTracks[0].mode = 'showing';
+        }
+    } catch (_) {}
 }
 
 function closePrivateMedia() {
@@ -847,8 +911,11 @@ function closePrivateMedia() {
     [privateVideo, privateAudio].forEach(player => {
         player.pause();
         player.removeAttribute('src');
+        player.querySelectorAll('track').forEach(track => track.remove());
         if (player.dataset.objectUrl) URL.revokeObjectURL(player.dataset.objectUrl);
+        if (player.dataset.subtitleUrl) URL.revokeObjectURL(player.dataset.subtitleUrl);
         delete player.dataset.objectUrl;
+        delete player.dataset.subtitleUrl;
         player.hidden = true;
     });
     privateMediaError.innerText = '';
@@ -1100,33 +1167,122 @@ lightboxNext.addEventListener('click', () => moveLightbox(1));
 lightboxOverlay.addEventListener('click', event => {
     if (event.target === lightboxOverlay || event.target.classList.contains('preview-stage')) closeLightbox();
 });
-async function openTextPreview(fileId, fileName) {
-    currentTextPreviewFileId = fileId;
-    textPreviewTitle.innerText = fileName;
-    textPreviewContent.textContent = 'Ładowanie...';
-    textPreviewOverlay.hidden = false;
-    try {
-        const res = await fetchFile(fileId);
-        if (!res.ok) throw new Error('Nie udało się pobrać treści pliku.');
-        let text = await res.text();
-        if (fileName.toLowerCase().endsWith('.json')) {
-            try { text = JSON.stringify(JSON.parse(text), null, 2); } catch (err) {}
+async function fetchFileArrayBufferWithParts(file, onProgress) {
+    const partIndexes = Array.isArray(file.parts)
+        ? file.parts.map((part, index) => part ? index : -1).filter(index => index >= 0)
+        : [0];
+    if (partIndexes.length === 0) throw new Error('Brak zapisanych części pliku.');
+
+    const chunks = [];
+    for (let i = 0; i < partIndexes.length; i++) {
+        if (typeof onProgress === 'function') {
+            onProgress(i + 1, partIndexes.length);
         }
-        textPreviewContent.textContent = text || '(Plik jest pusty)';
-    } catch (err) {
-        textPreviewContent.textContent = err.message;
+        const res = await fetchFile(file.id, `part=${partIndexes[i]}`);
+        if (!res.ok) throw new Error(`Nie udało się pobrać części ${i + 1} z ${partIndexes.length}.`);
+        chunks.push(await res.blob());
     }
+    return await new Blob(chunks).arrayBuffer();
+}
+
+function closeTextPreview() {
+    textPreviewRequestId++;
+    textPreviewOverlay.hidden = true;
+    if (typeof currentTextPreviewCleanup === 'function') {
+        try { currentTextPreviewCleanup(); } catch (_) {}
+    }
+    currentTextPreviewCleanup = null;
+    currentTextPreviewFileId = '';
+    textPreviewToolbar.replaceChildren();
+    textPreviewToolbar.hidden = true;
+    textPreviewBody.replaceChildren();
+}
+
+async function openTextPreview(fileId, fileName) {
+    const requestId = ++textPreviewRequestId;
+    if (typeof currentTextPreviewCleanup === 'function') {
+        try { currentTextPreviewCleanup(); } catch (_) {}
+        currentTextPreviewCleanup = null;
+    }
+
+    const file = storedFiles.find(item => item.id === fileId) || { id: fileId, name: fileName, size: 0 };
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const isUntrustedHtmlOrSvg = ['svg', 'html', 'htm'].includes(ext);
+
+    currentTextPreviewFileId = fileId;
+    textPreviewTitle.innerText = file.name;
+    textPreviewOpenNewButton.hidden = isUntrustedHtmlOrSvg || isChunkedFile(file);
+    textPreviewToolbar.replaceChildren();
+    textPreviewToolbar.hidden = true;
+    textPreviewOverlay.hidden = false;
+
+    const loadAndRender = async () => {
+        textPreviewBody.innerHTML = '<div class="preview-loading-state"><div class="spinner"></div><span id="previewLoadingStatus">Wczytywanie podglądu...</span></div>';
+        const statusEl = textPreviewBody.querySelector('#previewLoadingStatus');
+
+        try {
+            const arrayBuffer = isChunkedFile(file)
+                ? await fetchFileArrayBufferWithParts(file, (part, total) => {
+                    if (statusEl) statusEl.textContent = `Pobieram część ${part} z ${total}...`;
+                })
+                : await (async () => {
+                    const res = await fetchFile(file.id);
+                    if (!res.ok) throw new Error('Nie udało się pobrać pliku.');
+                    return await res.arrayBuffer();
+                })();
+
+            if (requestId !== textPreviewRequestId || textPreviewOverlay.hidden) return;
+
+            if (window.MagazynPreviewers) {
+                const cleanup = await window.MagazynPreviewers.renderFilePreview({
+                    toolbar: textPreviewToolbar,
+                    body: textPreviewBody,
+                    file,
+                    arrayBuffer
+                });
+                if (requestId !== textPreviewRequestId || textPreviewOverlay.hidden) {
+                    if (typeof cleanup === 'function') cleanup();
+                    return;
+                }
+                currentTextPreviewCleanup = cleanup;
+                textPreviewToolbar.hidden = textPreviewToolbar.children.length === 0;
+            } else {
+                const pre = document.createElement('pre');
+                pre.className = 'preview-fallback-pre';
+                pre.textContent = new TextDecoder('utf-8').decode(arrayBuffer) || '(Plik jest pusty)';
+                textPreviewBody.replaceChildren(pre);
+            }
+        } catch (err) {
+            if (requestId !== textPreviewRequestId || textPreviewOverlay.hidden) return;
+            textPreviewBody.innerHTML = `<div class="preview-warning">${escapeHtml(err.message)}</div>`;
+        }
+    };
+
+    if (isChunkedFile(file)) {
+        const partsCount = Array.isArray(file.parts) ? file.parts.filter(Boolean).length : 1;
+        const gate = document.createElement('div');
+        gate.className = 'preview-chunked-gate';
+        gate.innerHTML = `
+            <div class="preview-chunked-icon">📦</div>
+            <h3>Plik wieloczęściowy (${partsCount} części)</h3>
+            <p>Ten plik ma rozmiar <strong>${formatBytes(file.size)}</strong> i jest podzielony na ${partsCount} części po maks. 19 MB. Aby oszczędzać transfer, części nie są pobierane automatycznie.</p>
+            <button type="button" class="preview-load-chunked-btn">⬇️ Wczytaj podgląd</button>
+        `;
+        gate.querySelector('.preview-load-chunked-btn').addEventListener('click', loadAndRender);
+        textPreviewBody.replaceChildren(gate);
+        return;
+    }
+
+    await loadAndRender();
 }
 
 textPreviewOpenNewButton.addEventListener('click', () => {
     if (currentTextPreviewFileId) openFileInNewWindow(currentTextPreviewFileId);
 });
 
-textPreviewClose.addEventListener('click', () => {
-    textPreviewOverlay.hidden = true;
-});
+textPreviewClose.addEventListener('click', closeTextPreview);
 textPreviewOverlay.addEventListener('click', event => {
-    if (event.target === textPreviewOverlay) textPreviewOverlay.hidden = true;
+    if (event.target === textPreviewOverlay) closeTextPreview();
 });
 
 document.addEventListener('keydown', event => {
@@ -1135,7 +1291,7 @@ document.addEventListener('keydown', event => {
         return;
     }
     if (event.key === 'Escape' && !textPreviewOverlay.hidden) {
-        textPreviewOverlay.hidden = true;
+        closeTextPreview();
         return;
     }
     if (lightboxOverlay.hidden) return;
@@ -1405,6 +1561,7 @@ function renderFiles(files) {
         const proxyUrl = getFileProxyUrl(file.id);
 
         let previewHtml = `<span style="font-size: 35px;">${isChunked ? '📦' : '📄'}</span>`;
+        const previewInfo = window.MagazynPreviewers?.getPreviewInfo(file.name) || null;
         
         if (!isChunked) {
             if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
@@ -1414,16 +1571,19 @@ function renderFiles(files) {
             } else if (['mp4', 'webm', 'ogg', 'mov'].includes(ext)) {
                 previewHtml = file.private
                     ? `<button type="button" class="private-media-button" data-file-id="${escapeHtml(file.id)}">🔒 Podgląd administratora</button>`
-                    : `<div class="media-preview-content"><video src="${proxyUrl}" controls playsinline preload="metadata" class="preview-thumb"></video><button type="button" class="media-preview-button" data-file-id="${escapeHtml(file.id)}">⛶ Podgląd w oknie</button></div>`;
+                    : `<div class="media-preview-content"><video src="${proxyUrl}" controls playsinline preload="metadata" class="preview-thumb" data-file-id="${escapeHtml(file.id)}"></video><button type="button" class="media-preview-button" data-file-id="${escapeHtml(file.id)}">⛶ Podgląd w oknie</button></div>`;
             } else if (['mp3', 'wav'].includes(ext)) {
                 previewHtml = file.private
                     ? `<button type="button" class="private-media-button" data-file-id="${escapeHtml(file.id)}">🔒 Podgląd administratora</button>`
                     : `<div class="media-preview-content"><audio src="${proxyUrl}" controls></audio><button type="button" class="media-preview-button" data-file-id="${escapeHtml(file.id)}">⛶ Podgląd w oknie</button></div>`;
-            } else if (['txt', 'json', 'md'].includes(ext)) {
-                previewHtml = `<button type="button" class="text-preview-button" data-file-id="${escapeHtml(file.id)}" data-file-name="${escapeHtml(file.name)}"><span>📄</span><small>${escapeHtml(ext.toUpperCase())} FILE</small></button>`;
+            } else if (previewInfo) {
+                previewHtml = `<button type="button" class="text-preview-button" data-file-id="${escapeHtml(file.id)}" data-file-name="${escapeHtml(file.name)}"><span>${previewInfo.icon}</span><small>${escapeHtml(previewInfo.label)}</small></button>`;
             }
         } else {
-            previewHtml = `<div style="text-align:center; color:#aaa; font-size:11px;"><span style="font-size:28px; display:block;">📦</span>Archiwum (${partsCount} części)</div>`;
+            const chunkPreviewBtn = previewInfo
+                ? `<button type="button" class="chunked-preview-button text-preview-button" data-file-id="${escapeHtml(file.id)}" data-file-name="${escapeHtml(file.name)}">👁️ Podgląd (${escapeHtml(previewInfo.label)})</button>`
+                : '';
+            previewHtml = `<div class="chunked-thumb-box"><span class="chunked-thumb-icon">📦</span><span>Archiwum (${partsCount} części)</span>${chunkPreviewBtn}</div>`;
         }
         if (category === 'torrents') {
             previewHtml = '<div class="torrent-preview">🧲<br>Plik torrent</div>';
@@ -1473,6 +1633,9 @@ function renderFiles(files) {
             </div>
         `;
     }).join('');
+    filesGrid.querySelectorAll('video[data-subtitle-url]').forEach(video => {
+        URL.revokeObjectURL(video.dataset.subtitleUrl);
+    });
     filesGrid.innerHTML = folderCards + fileCards;
 
     updateStorageStats();

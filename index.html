@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Magazyn wypocin</title>
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -214,10 +214,13 @@
         <div class="text-preview-box" role="dialog" aria-modal="true" aria-labelledby="textPreviewTitle">
             <div class="text-preview-header">
                 <h2 id="textPreviewTitle">Podgląd pliku</h2>
-                <button type="button" id="textPreviewOpenNew">↗ Otwórz w nowej karcie</button>
-                <button type="button" id="textPreviewClose" aria-label="Zamknij podgląd">×</button>
+                <div class="text-preview-header-actions">
+                    <button type="button" id="textPreviewOpenNew">↗ Otwórz w nowej karcie</button>
+                    <button type="button" id="textPreviewClose" aria-label="Zamknij podgląd">×</button>
+                </div>
             </div>
-            <pre id="textPreviewContent">Ładowanie...</pre>
+            <div class="text-preview-toolbar" id="textPreviewToolbar" hidden></div>
+            <div class="text-preview-body" id="textPreviewBody"></div>
         </div>
     </div>
 
@@ -275,6 +278,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=11"></script>
+    <script src="previewers.js?v=1"></script>
+    <script src="script.js?v=12"></script>
 </body>
 </html>

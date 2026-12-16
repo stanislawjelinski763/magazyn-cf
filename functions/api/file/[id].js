@@ -11,7 +11,9 @@ function getMimeType(filename) {
         'jpeg': 'image/jpeg',
         'png': 'image/png',
         'gif': 'image/gif',
-        'webp': 'image/webp'
+        'webp': 'image/webp',
+        'pdf': 'application/pdf',
+        'vtt': 'text/vtt'
     };
     return types[ext] || 'application/octet-stream';
 }
